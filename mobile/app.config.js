@@ -15,7 +15,7 @@ module.exports = {
   slug: 'yamu-driver',
   version: '0.1.0',
   plugins: [['expo-location', {
-    locationWhenInUsePermission: 'Share your position with your assigned rider while Driver is open.',
+    locationWhenInUsePermission: 'Find nearby rides or share your position with your assigned rider while Driver is open.',
     locationAlwaysPermission: false,
     locationAlwaysAndWhenInUsePermission: false,
     isAndroidBackgroundLocationEnabled: false,

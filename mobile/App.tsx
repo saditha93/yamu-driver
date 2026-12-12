@@ -83,6 +83,7 @@ function Driver() {
         <Text style={styles.heading}>{offer.pickup} → {offer.dropoff}</Text><Text style={styles.body}>{fare(offer.fareMinor)} · Cash</Text>
         <Button label={busy ? 'Checking…' : 'Accept ride'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('offers/' + offer.id + '/accept', {})))} />
       </View>)}
+      {loaded && <LocationSharing />}
       <ReceiptHistory />
     </>}
   </>;
