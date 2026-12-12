@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
-import { Button, Shell, styles, useForegroundRefresh } from './Shell';
+import { Button, CashReceipt, ReceiptHistory, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Offer = { id: string; pickup: string; dropoff: string; fareMinor: number };
 
@@ -57,7 +57,9 @@ function Driver() {
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
-      <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text><Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>
+      <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
+      {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
+        <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {['assigned','in_progress'].includes(trip.status) && <Button secondary label="Open in Google Maps" onPress={() => {
         const destination = (trip.status === 'assigned' ? trip.pickup : trip.dropoff) + ', Sri Lanka';
         void Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination) + '&travelmode=driving')
@@ -79,6 +81,7 @@ function Driver() {
         <Text style={styles.heading}>{offer.pickup} → {offer.dropoff}</Text><Text style={styles.body}>{fare(offer.fareMinor)} · Cash</Text>
         <Button label={busy ? 'Checking…' : 'Accept ride'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('offers/' + offer.id + '/accept', {})))} />
       </View>)}
+      <ReceiptHistory />
     </>}
   </>;
 }
