@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123a34">
+  <title>yamu.taxi Driver · Taxi prototype</title>
+  <link rel="icon" href="assets/yamu-logo.png?v=2" type="image/png">
+  <link rel="stylesheet" href="assets/brand.css">
+  <link rel="stylesheet" href="mobile.css?v=6">
+  <link rel="stylesheet" href="auth.css?v=6">
+  <script src="demo.js?v=8" defer></script>
+  <script src="auth.js?v=6" defer></script>
+  <script src="app.js?v=7" defer></script>
+</head>
+<body>
+  <header class="prototype-bar">
+    <div class="brand" id="brand" aria-label="yamu.taxi Driver"></div>
+    <span class="proto-tag"><i></i> Driver prototype</span>
+  </header>
+  <main class="studio">
+    <section class="stage" aria-label="yamu.taxi Driver app preview">
+      <div class="stage-copy">
+        <div class="kicker">02 / yamu.taxi</div>
+        <h1>Your roads.<br><em>Your shift.</em></h1>
+        <p>Go online in your area, see the fare upfront and keep track of every cash trip.</p>
+        <span class="stage-location">Uva Province · Sri Lanka</span>
+      </div>
+      <div class="phone">
+        <div class="statusbar" aria-hidden="true"><span>9:41</span><span>▮▮▮ ▰</span></div>
+        <div id="phone-app"></div>
+      </div>
+    </section>
+    <aside class="studio-aside" aria-label="Prototype guide">
+      <section class="step-card">
+        <div class="kicker">Test drive / Driver</div>
+        <h2>Take your first trip</h2>
+        <p>Choose Ravi’s sample account to drive or Nuwan’s to try driver onboarding.</p>
+        <ol class="steps">
+          <li><b>1</b> Sign in, go online, and load a sample request.</li>
+          <li><b>2</b> Accept, arrive and verify the pickup PIN.</li>
+          <li><b>3</b> Confirm cash and check your earnings.</li>
+        </ol>
+      </section>
+      <section class="step-card">
+        <div class="kicker">Demo session</div>
+        <h2 id="guide-state">Offline</h2>
+        <p id="guide-copy">Requests can also come from the rider prototype on the same browser and server.</p>
+        <button type="button" class="text-button" data-act="reset" hidden>Reset demo</button>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>
