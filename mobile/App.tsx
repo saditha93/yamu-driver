@@ -1,0 +1,86 @@
+import { useCallback, useRef, useState } from 'react';
+import { Linking, Text, TextInput, View } from 'react-native';
+import { fare, request, statusLabel, type Trip } from './client';
+import { Button, Shell, styles, useForegroundRefresh } from './Shell';
+
+type Offer = { id: string; pickup: string; dropoff: string; fareMinor: number };
+
+function Driver() {
+  const [trip, setTrip] = useState<Trip>();
+  const ride = useRef<Trip | undefined>(undefined);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const [error, setError] = useState('');
+
+  function apply(value: Trip) {
+    if (ride.current?.id === value.id && ride.current.version > value.version) return;
+    ride.current = value;
+    setTrip(value);
+  }
+  const refresh = useCallback(async (signal: AbortSignal) => {
+    if (pending.current) return;
+    const observed = ride.current;
+    try {
+      if (observed) {
+        if (!['completed', 'cancelled'].includes(observed.status)) {
+          const latest = await request<Trip>('trips/' + observed.id, undefined, signal);
+          if (!signal.aborted && ride.current === observed && !pending.current) apply(latest);
+        }
+      } else {
+        const [active, incoming] = await Promise.all([
+          request<{ trip: Trip | null }>('trips/active', undefined, signal),
+          request<Offer[]>('drivers/me/offers', undefined, signal),
+        ]);
+        if (!signal.aborted && !ride.current && !pending.current) {
+          if (active.trip) apply(active.trip);
+          setOffers(incoming);
+        }
+      }
+      if (!signal.aborted) { setLoaded(true); setStale(false); }
+    } catch { if (!signal.aborted) setStale(true); }
+  }, []);
+  useForegroundRefresh(refresh);
+
+  async function action(work: () => Promise<void>) {
+    if (pending.current) return;
+    setError(''); pending.current = true; setBusy(true);
+    try { await work(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not update this ride.'); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  return <>
+    <Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : 'Ride offers'}</Text>
+    {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
+    {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    {trip ? <View style={styles.card}>
+      <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text><Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>
+      {['assigned','in_progress'].includes(trip.status) && <Button secondary label="Open in Google Maps" onPress={() => {
+        const destination = (trip.status === 'assigned' ? trip.pickup : trip.dropoff) + ', Sri Lanka';
+        void Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination) + '&travelmode=driving')
+          .catch(() => setError('Could not open Google Maps.'));
+      }} />}
+      {trip.status === 'assigned' && <Button label="I’m at pickup" disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/arrive', {})))} />}
+      {trip.status === 'arrived' && <>
+        <Text style={styles.body}>Ask the rider for the four-digit pickup PIN.</Text>
+        <TextInput accessibilityLabel="Pickup PIN" keyboardType="number-pad" maxLength={4} value={pin} onChangeText={value => setPin(value.replace(/[^0-9]/g, ''))} style={styles.input} />
+        <Button label="Verify PIN and start" disabled={busy || stale || pin.length !== 4} onPress={() => void action(async () => {
+          apply(await request<Trip>('trips/' + trip.id + '/start', { pin })); setPin('');
+        })} />
+      </>}
+      {trip.status === 'in_progress' && <Button label="Record cash and finish" disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/complete', {})))} />}
+      {['completed','cancelled'].includes(trip.status) && <Button label="Back to offers" onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
+    </View> : <>
+      <Text style={styles.muted}>{!loaded ? 'Checking for offers…' : offers.length ? 'Choose an offer to see your next pickup.' : 'New offers will appear here.'}</Text>
+      {offers.map(offer => <View key={offer.id} style={styles.card}>
+        <Text style={styles.heading}>{offer.pickup} → {offer.dropoff}</Text><Text style={styles.body}>{fare(offer.fareMinor)} · Cash</Text>
+        <Button label={busy ? 'Checking…' : 'Accept ride'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('offers/' + offer.id + '/accept', {})))} />
+      </View>)}
+    </>}
+  </>;
+}
+
+export default function App() { return <Shell role="driver"><Driver /></Shell>; }
