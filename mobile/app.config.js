@@ -14,6 +14,13 @@ module.exports = {
   name: application.name,
   slug: 'yamu-driver',
   version: '0.1.0',
+  plugins: [['expo-location', {
+    locationWhenInUsePermission: 'Share your position with your assigned rider while Driver is open.',
+    locationAlwaysPermission: false,
+    locationAlwaysAndWhenInUsePermission: false,
+    isAndroidBackgroundLocationEnabled: false,
+    isIosBackgroundLocationEnabled: false,
+  }]],
   orientation: 'portrait',
   icon: './logo.png',
   scheme: application.id,

@@ -1,3 +1,4 @@
+import { LocationSharing } from './LocationSharing';
 import { useCallback, useRef, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
@@ -60,6 +61,7 @@ function Driver() {
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
+      {['assigned','arrived','in_progress'].includes(trip.status) && <LocationSharing key={trip.id} tripId={trip.id} />}
       {['assigned','in_progress'].includes(trip.status) && <Button secondary label="Open in Google Maps" onPress={() => {
         const destination = (trip.status === 'assigned' ? trip.pickup : trip.dropoff) + ', Sri Lanka';
         void Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination) + '&travelmode=driving')
