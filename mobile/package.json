@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@react-native-community/geolocation": "^3.4.0",
     "@supabase/supabase-js": "^2.86.0",
     "expo": "57.0.34",
     "expo-dev-client": "~57.0.22",
