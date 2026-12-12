@@ -1,3 +1,4 @@
+import { currentPosition } from './position';
 import { useCallback, useState } from 'react';
 import { AppState, Text } from 'react-native';
 import * as Location from 'expo-location';
@@ -8,7 +9,7 @@ function Sender({ tripId }: { tripId: string }) {
   const [message, setMessage] = useState('Getting your location…');
   const publish = useCallback(async (signal: AbortSignal) => {
     try {
-      const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const fix = await currentPosition();
       if (signal.aborted || AppState.currentState !== 'active') return;
       const { latitude, longitude, accuracy } = fix.coords;
       if (accuracy == null || accuracy > 100) {
