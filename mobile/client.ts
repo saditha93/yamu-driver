@@ -25,7 +25,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
   const abort = () => timeout.abort();
   if (signal?.aborted) abort();
   signal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, 8000);
+  const timer = setTimeout(abort, body && path === 'drivers/me/verification' ? 45000 : 8000);
   try {
     const url = new URL('/v1/' + path, apiUrl);
     const headers: Record<string, string> = { Authorization: 'Bearer ' + session.access_token };

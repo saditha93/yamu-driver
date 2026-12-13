@@ -1,3 +1,4 @@
+import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
 import { useCallback, useRef, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
@@ -9,6 +10,8 @@ type Offer = { id: string; pickup: string; dropoff: string; fareMinor: number };
 function Driver() {
   const [trip, setTrip] = useState<Trip>();
   const ride = useRef<Trip | undefined>(undefined);
+  const generation = useRef(0);
+  const [check, setCheck] = useState<Check>();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [stale, setStale] = useState(false);
@@ -32,13 +35,17 @@ function Driver() {
           if (!signal.aborted && ride.current === observed && !pending.current) apply(latest);
         }
       } else {
-        const [active, incoming] = await Promise.all([
+        const version = generation.current;
+        const [active, incoming, verification] = await Promise.all([
           request<{ trip: Trip | null }>('trips/active', undefined, signal),
-          request<Offer[]>('drivers/me/offers', undefined, signal),
+          request<Offer[]>('drivers/me/offers', undefined, signal).catch(() => null),
+          request<Check>('drivers/me/verification', undefined, signal).catch(() => null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip) apply(active.trip);
-          setOffers(incoming);
+          setOffers(incoming ?? []);
+          if (verification && version === generation.current) setCheck(verification);
+          if (!active.trip && (!verification || !incoming)) throw new Error();
         }
       }
       if (!signal.aborted) { setLoaded(true); setStale(false); }
@@ -54,7 +61,7 @@ function Driver() {
     finally { pending.current = false; setBusy(false); }
   }
   return <>
-    <Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : 'Ride offers'}</Text>
+    <Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : check?.status === 'approved' ? 'Ride offers' : 'Driver & vehicle'}</Text>
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
@@ -80,12 +87,16 @@ function Driver() {
       {trip.status === 'in_progress' && <Button label="Record cash and finish" disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/complete', {})))} />}
       {['completed','cancelled'].includes(trip.status) && <Button label="Back to offers" onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
     </View> : <>
+      {!check ? <Text style={styles.muted}>Checking verification…</Text> :
+        <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
+      {check?.status === 'approved' && <>
       <Text style={styles.muted}>{!loaded ? 'Checking for offers…' : offers.length ? 'Choose an offer to see your next pickup.' : 'New offers will appear here.'}</Text>
       {offers.map(offer => <View key={offer.id} style={styles.card}>
         <Text style={styles.heading}>{offer.pickup} → {offer.dropoff}</Text><Text style={styles.body}>{fare(offer.fareMinor)} · Cash</Text>
         <Button label={busy ? 'Checking…' : 'Accept ride'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('offers/' + offer.id + '/accept', {})))} />
       </View>)}
       {loaded && <LocationSharing />}
+      </>}
       <ReceiptHistory />
     </>}
   </>;

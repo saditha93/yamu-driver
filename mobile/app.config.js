@@ -14,7 +14,10 @@ module.exports = {
   name: application.name,
   slug: 'yamu-driver',
   version: '0.1.0',
-  plugins: ['expo-secure-store', ['expo-local-authentication', {
+  plugins: ['expo-secure-store', ['expo-image-picker', {
+    photosPermission: 'Choose driver and vehicle documents for review.',
+    microphonePermission: false, cameraPermission: false,
+  }], ['expo-local-authentication', {
     faceIDPermission: 'Allow $(PRODUCT_NAME) to use Face ID to unlock your signed-in account.',
   }], ['expo-location', {
     locationWhenInUsePermission: 'Find nearby rides or share your position with your assigned rider while Driver is open.',
