@@ -45,7 +45,9 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
   }
 }
 
+type Pin = { latitude: number; longitude: number };
 export type Trip = {
+  mapDetails?: { pickup: Pin; dropoff: Pin };
   id: string; pickup: string; dropoff: string; fareMinor: number; version: number; pickupPin?: string; cashRecordedAt: string | null;
   status: 'requested' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled';
 };

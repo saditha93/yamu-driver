@@ -63,7 +63,9 @@ function Driver() {
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {['assigned','arrived','in_progress'].includes(trip.status) && <LocationSharing key={trip.id} tripId={trip.id} />}
       {['assigned','in_progress'].includes(trip.status) && <Button secondary label="Open in Google Maps" onPress={() => {
-        const destination = (trip.status === 'assigned' ? trip.pickup : trip.dropoff) + ', Sri Lanka';
+        const stop = trip.status === 'assigned' ? 'pickup' : 'dropoff';
+        const point = trip.mapDetails?.[stop];
+        const destination = point ? point.latitude + ',' + point.longitude : trip[stop] + ', Sri Lanka';
         void Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination) + '&travelmode=driving')
           .catch(() => setError('Could not open Google Maps.'));
       }} />}
