@@ -20,3 +20,7 @@ The workflow generates Android sources with the installed Expo CLI and builds wi
 YAMU_STAGING_SIGNING is an encrypted repository secret. Its value is base64 of a JSON object containing keystore (base64 JKS), keystorePassword, keyAlias and keyPassword. Do not commit these values or reuse this key for production. The signing step uses a temporary directory and the only uploaded files are the APK and its SHA-256.
 
 Google Play internal testing is a separate release step after developer account setup. Decide on the Play package and upload key before the first bundle. The current workflow only produces staging APKs and never uploads to a store.
+
+## Public staging downloads
+
+Share https://downloads.yamu.taxi/driver or https://downloads.yamu.taxi/driver.apk with testers. Downloads are public. Sign in inside the app with an enabled staging account. Never include passwords or private keys in an app or release. After signing and artifact verification, a separate job uses a short-lived GitHub Actions identity to upload the APK. Check the publish job before announcing a version. Retry a failed publish job without rebuilding. The site retains the current and previous APK per role.
