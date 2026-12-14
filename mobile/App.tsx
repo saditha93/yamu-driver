@@ -6,7 +6,14 @@ import { Linking, Text, TextInput, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
-type Offer = { expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number };
+function pickupTime(iso: string) {
+  return new Date(iso).toLocaleString('en-GB', {
+    timeZone: 'Asia/Colombo', weekday:'short', day:'numeric', month:'short',
+    hour:'2-digit', minute:'2-digit', hour12:false,
+  }) + ' · Sri Lanka';
+}
+
+type Offer = { pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number };
 
 function OfferCard({ offer, disabled, respond }: {
   offer: Offer; disabled: boolean; respond: (decision: 'accept' | 'decline') => void;
@@ -22,6 +29,7 @@ function OfferCard({ offer, disabled, respond }: {
   }, [offer.expiresAt, offer.serverTime]);
   return <View style={styles.card}>
     <Text style={seconds <= 10 ? styles.error : styles.muted}>{seconds ? seconds + ' seconds to respond' : 'Offer expired'}</Text>
+    {offer.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(offer.pickupAt)}</Text>}
     <Text style={styles.heading}>{offer.pickup} → {offer.dropoff}</Text>
     <Text style={styles.body}>{fare(offer.fareMinor)} · Cash</Text>
     <Button label="Accept ride" disabled={disabled || !seconds} onPress={() => respond('accept')} />
@@ -87,6 +95,7 @@ function Driver() {
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
+      {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
