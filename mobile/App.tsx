@@ -1,11 +1,32 @@
 import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
-import { useCallback, useRef, useState } from 'react';
+import { useEffect, useCallback, useRef, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, ReceiptHistory, Shell, styles, useForegroundRefresh } from './Shell';
 
-type Offer = { id: string; pickup: string; dropoff: string; fareMinor: number };
+type Offer = { expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number };
+
+function OfferCard({ offer, disabled, respond }: {
+  offer: Offer; disabled: boolean; respond: (decision: 'accept' | 'decline') => void;
+}) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const remaining = Date.parse(offer.expiresAt) - (offer.serverTime ? Date.parse(offer.serverTime) : Date.now());
+    const end = performance.now() + remaining;
+    const tick = () => setSeconds(Math.max(0, Math.ceil((end - performance.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [offer.expiresAt, offer.serverTime]);
+  return <View style={styles.card}>
+    <Text style={seconds <= 10 ? styles.error : styles.muted}>{seconds ? seconds + ' seconds to respond' : 'Offer expired'}</Text>
+    <Text style={styles.heading}>{offer.pickup} → {offer.dropoff}</Text>
+    <Text style={styles.body}>{fare(offer.fareMinor)} · Cash</Text>
+    <Button label="Accept ride" disabled={disabled || !seconds} onPress={() => respond('accept')} />
+    <Button secondary label="Decline" disabled={disabled || !seconds} onPress={() => respond('decline')} />
+  </View>;
+}
 
 function Driver() {
   const [trip, setTrip] = useState<Trip>();
@@ -91,10 +112,15 @@ function Driver() {
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
       <Text style={styles.muted}>{!loaded ? 'Checking for offers…' : offers.length ? 'Choose an offer to see your next pickup.' : 'New offers will appear here.'}</Text>
-      {offers.map(offer => <View key={offer.id} style={styles.card}>
-        <Text style={styles.heading}>{offer.pickup} → {offer.dropoff}</Text><Text style={styles.body}>{fare(offer.fareMinor)} · Cash</Text>
-        <Button label={busy ? 'Checking…' : 'Accept ride'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('offers/' + offer.id + '/accept', {})))} />
-      </View>)}
+      {offers.map(offer => <OfferCard key={offer.id} offer={offer} disabled={busy || stale}
+        respond={decision => void action(async () => {
+          const path = 'offers/' + offer.id + '/' + decision;
+          if (decision === 'accept') apply(await request<Trip>(path, {}));
+          else {
+            await request(path, {});
+            setOffers(current => current.filter(item => item.id !== offer.id));
+          }
+        })} />)}
       {loaded && <LocationSharing />}
       </>}
       <ReceiptHistory />
