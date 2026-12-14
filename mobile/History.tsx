@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
+import { fare, request, type Trip } from './client';
+import { Button, CashReceipt, styles } from './Shell';
+
+type Review = { stars: number; comment: string };
+type Issue = { category: string; status: string; reply: string | null };
+type Entry = Trip & { endedAt: string; review: Review | null; issue: Issue | null; cancellationReason?: string };
+type Page = { items: Entry[]; next: string | null };
+const when = new Intl.DateTimeFormat('en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
+
+function Report({ id, initial }: { id: string; initial: Issue | null }) {
+  const [issue, setIssue] = useState(initial);
+  const [open, setOpen] = useState(false);
+  const [category, choose] = useState('');
+  const [details, edit] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function send() {
+    setBusy(true);
+    setError('');
+    try { setIssue(await request<Issue>('support', { tripId: id, category, details: details.trim() })); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Try again.'); }
+    finally { setBusy(false); }
+  }
+  if (issue) return <View style={{ gap: 6 }}>
+    <Text style={styles.body}>Support · {issue.category} · {issue.status}</Text>
+    {!!issue.reply && <Text selectable style={styles.body}>Dispatch · {issue.reply}</Text>}
+  </View>;
+  if (!open) return <Button secondary label="Report a problem" onPress={() => setOpen(true)} />;
+  return <>
+    <Text style={styles.heading}>Contact dispatch</Text>
+    <Text style={styles.muted}>One report per ride. For emergencies, contact local emergency services directly.</Text>
+    {['Fare', 'Lost item', 'Conduct', 'Other'].map(value =>
+      <Button key={value} secondary={value !== category} disabled={busy} label={(value === category ? '✓ ' : '') + value}
+        onPress={() => choose(value)} />)}
+    <TextInput accessibilityLabel="Problem details" multiline maxLength={1000} editable={!busy}
+      style={[styles.input, { minHeight: 90 }]} placeholder="What happened? Leave out passwords and PINs."
+      placeholderTextColor="#536761" value={details} onChangeText={edit} />
+    {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    <Button disabled={busy || !category || details.trim().length < 5} label={busy ? 'Sending…' : 'Send report'} onPress={() => void send()} />
+    <Button secondary disabled={busy} label="Cancel report" onPress={() => setOpen(false)} />
+  </>;
+}
+
+function Record({ item }: { item: Entry }) {
+  const [expanded, setExpanded] = useState(false);
+  return <View style={styles.card}>
+    <Text style={styles.muted}>{when.format(new Date(item.endedAt))} · {item.status}</Text>
+    <Text style={styles.body}>{item.pickup} → {item.dropoff}</Text>
+    {item.status === 'completed' ? <CashReceipt trip={item} /> :
+      <Text style={styles.muted}>{item.cancellationReason ?? 'Cancelled'} · #{item.id.slice(0, 12).toUpperCase()}</Text>}
+    <Button secondary label={expanded ? 'Close details' : item.issue ? 'Support · ' + item.issue.status : 'Ride support'}
+      onPress={() => setExpanded(v => !v)} />
+    <View style={{ display: expanded ? "flex" : "none", gap: 10 }}>
+
+      <Report id={item.id} initial={item.issue} />
+    </View>
+  </View>;
+}
+
+export function RideHistory() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button secondary label={open ? 'Close ride history' : 'Ride history & receipts'} onPress={() => setOpen(v => !v)} />
+    {open && <HistoryList />}
+  </>;
+}
+
+function HistoryList() {
+  const [items, setItems] = useState<Entry[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [query, setQuery] = useState({ cursor: '' });
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    setBusy(true);
+    setFailed(false);
+    request<Page>('history' + (query.cursor ? '?before=' + query.cursor : ''), undefined, controller.signal)
+      .then(page => {
+        if (controller.signal.aborted) return;
+        setItems(old => query.cursor ? [...old, ...page.items] : page.items);
+        setNext(page.next);
+      }).catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [query]);
+  return <>
+    <Text style={styles.heading}>Your rides</Text>
+    {items.map(item => <Record key={item.id} item={item} />)}
+    {busy ? <Text style={styles.muted}>Loading rides…</Text> : failed ?
+      <Button secondary label="Retry loading rides" onPress={() => setQuery({ ...query })} /> :
+      next ? <Button secondary label="Earlier rides" onPress={() => setQuery({ cursor: next })} /> :
+      !items.length && <Text style={styles.muted}>No past rides yet.</Text>}
+  </>;
+}
+
+type Totals = { today: number; week: number; total: number; rides: number; average: number | null; ratings: number };
+export function Earnings() {
+  const [data, setData] = useState<Totals>();
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setData(undefined);
+    setFailed(false);
+    request<Totals>('earnings', undefined, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setData(result); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [open]);
+  return <>
+    <Button secondary label={open ? 'Close earnings' : 'Earnings & ratings'} onPress={() => setOpen(v => !v)} />
+    {open && <View style={styles.card}>
+      {data ? <>
+        <Text style={styles.muted}>Today · Cash collected</Text>
+        <Text style={styles.heading}>{fare(data.today)}</Text>
+        <Text style={styles.body}>Since Monday · {fare(data.week)}</Text>
+        <Text style={styles.body}>All time · {fare(data.total)} · {data.rides} rides</Text>
+        <Text style={styles.heading}>{data.average == null ? 'No ratings yet' : '★ ' + data.average.toFixed(2) + '/5 · ' + data.ratings + ' ratings'}</Text>
+        <Text style={styles.muted}>Gross cash fares before expenses or fees. Dates use Sri Lanka time.</Text>
+      </> : <Text style={styles.muted}>{failed ? 'Reopen earnings to retry.' : 'Loading earnings…'}</Text>}
+    </View>}
+  </>;
+}

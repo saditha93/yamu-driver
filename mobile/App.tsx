@@ -1,9 +1,10 @@
+import { RideHistory, Earnings } from './History';
 import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
-import { Button, CashReceipt, ReceiptHistory, Shell, styles, useForegroundRefresh } from './Shell';
+import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Offer = { expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number };
 
@@ -123,7 +124,8 @@ function Driver() {
         })} />)}
       {loaded && <LocationSharing />}
       </>}
-      <ReceiptHistory />
+      <Earnings />
+      <RideHistory />
     </>}
   </>;
 }
