@@ -9,3 +9,6 @@ ios/
 *.jks
 *.keystore
 credentials.json
+
+google-services*.json
+*firebase-adminsdk*.json
