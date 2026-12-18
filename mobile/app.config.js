@@ -17,11 +17,12 @@ if (push) {
   if (!config.client?.some(c=>c.client_info?.android_client_info?.package_name===application.id))
     throw Error('Firebase Android application does not match this variant.');
 }
+const mapsKey = variant === 'staging' ? process.env.YAMU_ANDROID_MAPS_KEY : undefined;
 module.exports = {
   name: application.name,
   slug: 'yamu-driver',
   version: '0.1.0',
-  plugins: [...(push ? [['expo-notifications',{defaultChannel:'rides',color:'#104b41'}]] : []), 'expo-secure-store', ['expo-image-picker', {
+  plugins: [...(mapsKey ? [['react-native-maps',{androidGoogleMapsApiKey:mapsKey}]] : []),...(push ? [['expo-notifications',{defaultChannel:'rides',color:'#104b41'}]] : []), 'expo-secure-store', ['expo-image-picker', {
     photosPermission: 'Choose driver and vehicle documents for review.',
     microphonePermission: false, cameraPermission: false,
   }], ['expo-local-authentication', {

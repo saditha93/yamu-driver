@@ -1,3 +1,4 @@
+import { GoogleMap } from './GoogleMap';
 import { RideHistory, Earnings } from './History';
 import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
@@ -99,6 +100,8 @@ function Driver() {
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
+      {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) &&
+        <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={trip.mapDetails.dropoff}/>}
       {['assigned','arrived','in_progress'].includes(trip.status) && <LocationSharing key={trip.id} tripId={trip.id} />}
       {['assigned','in_progress'].includes(trip.status) && <Button secondary label="Open in Google Maps" onPress={() => {
         const stop = trip.status === 'assigned' ? 'pickup' : 'dropoff';
