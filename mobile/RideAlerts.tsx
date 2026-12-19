@@ -6,6 +6,11 @@ import { auth, request } from './client';
 
 const configured = Platform.OS==='android' && process.env.EXPO_PUBLIC_ANDROID_PUSH==='1';
 const key='yamu.push.v1';
+export async function setupOfferChannel(){
+  if(configured)await N.setNotificationChannelAsync('ride-offers-v2',{name:'New ride offers',importance:N.AndroidImportance.HIGH,sound:'yamu_offer.wav',vibrationPattern:[0,140,100,140]});
+}
+// Android controls alert volume, vibration and Do Not Disturb.
+if(configured)N.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
 type Binding={account:string;token:string};
 async function binding():Promise<Binding|undefined> {
   const value=await Store.getItemAsync(key);
@@ -27,6 +32,7 @@ export async function disconnectPush() {
     await Promise.allSettled([
       old ? request('push/remove',{token:old.token}) : undefined,
       N.deleteNotificationChannelAsync('rides'),
+      N.deleteNotificationChannelAsync('ride-offers-v2'),
       N.unregisterForNotificationsAsync(),N.dismissAllNotificationsAsync(),
     ]);
   });
@@ -55,6 +61,7 @@ export function RideAlerts({role}:{role:'driver'|'rider'}) {
         if (!optIn && old?.account!==id) return;
         if (rotated && old?.token===rotated) return;
         await N.setNotificationChannelAsync('rides',{name:'Ride alerts',importance:N.AndroidImportance.HIGH,sound:'default'});
+        await setupOfferChannel();
         const permission=await (optIn ? N.requestPermissionsAsync() : N.getPermissionsAsync());
         if (!permission.granted) {
           if (old) await request('push/remove',{token:old.token});

@@ -63,6 +63,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
 type Pin = { latitude: number; longitude: number };
 export type Trip = {
   completedStops?: number;
+  driverLocation?: Pin & {capturedAt:string};
   pickupAt?: string;
   mapDetails?: { pickup: Pin; dropoff: Pin; stops?:Pin[] };
   id: string; pickup: string; dropoff: string; fareMinor: number; version: number; pickupPin?: string; cashRecordedAt: string | null;

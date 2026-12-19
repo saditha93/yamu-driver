@@ -30,7 +30,7 @@ export function LocationSharing({tripId}:{tripId?:string}) {
     finally{setBusy(false);}
   }
   return <>
-    <View style={{backgroundColor:enabled?"#e0f1e8":"#eef2f0",padding:14,borderRadius:16,gap:8}}><View style={{flexDirection:"row",alignItems:"center",gap:10}}><Icon name="power" size={28}/><Text style={[styles.heading,{flex:1}]}>{enabled?"Online":"Offline"}</Text></View><Text accessibilityLiveRegion="polite" style={styles.body}>{message}</Text><Text style={styles.muted}>Online shares your GPS with dispatch and your assigned rider. Location sharing continues in the background; go offline to stop.</Text></View>
+    <View style={{backgroundColor:enabled?"#e0f1e8":"#eef2f0",padding:14,borderRadius:16,gap:8}}><View style={{flexDirection:"row",alignItems:"center",gap:10}}><Icon name="power" size={28}/><Text style={[styles.heading,{flex:1}]}>{enabled?"Online":"Offline"}</Text></View><Text accessibilityLiveRegion="polite" style={styles.body}>{message}</Text><Text style={styles.muted}>GPS is shared while online, including in the background. Go offline to stop.</Text></View>
     {!!error && <Text style={styles.error}>{error}</Text>}
     <Button icon="power" secondary={enabled} disabled={busy} label={enabled?'Go offline':tripId?'Resume GPS sharing':'Go online'} onPress={()=>void toggle()}/>
   </>;
