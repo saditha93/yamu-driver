@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { Text } from 'react-native';
+import { Text,View } from 'react-native';
+import {Icon} from './Design';
 import { startTracking, stopTracking, trackingStatus, serverTracking } from './backgroundLocation';
 import { Button, styles, useForegroundRefresh } from './Shell';
 
@@ -29,9 +30,8 @@ export function LocationSharing({tripId}:{tripId?:string}) {
     finally{setBusy(false);}
   }
   return <>
-    <Text style={styles.muted}>Going online shares your precise GPS with dispatch and your assigned rider, even when Driver is minimized. Android shows a persistent notification. Go offline to stop sharing.</Text>
-    <Text accessibilityLiveRegion="polite" style={styles.body}>{message}</Text>
+    <View style={{backgroundColor:enabled?"#e0f1e8":"#eef2f0",padding:14,borderRadius:16,gap:8}}><View style={{flexDirection:"row",alignItems:"center",gap:10}}><Icon name="power" size={28}/><Text style={[styles.heading,{flex:1}]}>{enabled?"Online":"Offline"}</Text></View><Text accessibilityLiveRegion="polite" style={styles.body}>{message}</Text><Text style={styles.muted}>Online shares your GPS with dispatch and your assigned rider. Location sharing continues in the background; go offline to stop.</Text></View>
     {!!error && <Text style={styles.error}>{error}</Text>}
-    <Button secondary disabled={busy} label={enabled?'Go offline':tripId?'Resume GPS sharing':'Go online'} onPress={()=>void toggle()}/>
+    <Button icon="power" secondary={enabled} disabled={busy} label={enabled?'Go offline':tripId?'Resume GPS sharing':'Go online'} onPress={()=>void toggle()}/>
   </>;
 }
