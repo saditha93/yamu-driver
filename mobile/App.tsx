@@ -1,3 +1,4 @@
+import {TripSharing} from './TripSharing';
 import {TrafficEta} from './TrafficEta';
 import { GoogleMap } from './GoogleMap';
 import { RideHistory, Earnings } from './History';
@@ -101,6 +102,7 @@ function Driver() {
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
+      {['assigned','arrived','in_progress'].includes(trip.status) && <TripSharing key={'share:'+trip.id} id={trip.id}/>}
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) &&
