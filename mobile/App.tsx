@@ -1,3 +1,4 @@
+import {TrafficEta} from './TrafficEta';
 import { GoogleMap } from './GoogleMap';
 import { RideHistory, Earnings } from './History';
 import { Verification, type Check } from './Verification';
@@ -97,6 +98,7 @@ function Driver() {
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
+      {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status} id={trip.id} phase={trip.status}/>}
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
