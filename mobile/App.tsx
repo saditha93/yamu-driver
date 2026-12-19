@@ -98,16 +98,17 @@ function Driver() {
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
-      {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status} id={trip.id} phase={trip.status}/>}
+      {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
+      {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) &&
-        <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={trip.mapDetails.dropoff}/>}
+        <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={trip.mapDetails.dropoff} stops={trip.mapDetails.stops?.slice(trip.completedStops??0)}/>}
       <LocationSharing tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined} />
       {['assigned','in_progress'].includes(trip.status) && <Button secondary label="Open in Google Maps" onPress={() => {
         const stop = trip.status === 'assigned' ? 'pickup' : 'dropoff';
-        const point = trip.mapDetails?.[stop];
+        const point = trip.status==='in_progress' ? trip.mapDetails?.stops?.[trip.completedStops??0]??trip.mapDetails?.dropoff : trip.mapDetails?.[stop];
         const destination = point ? point.latitude + ',' + point.longitude : trip[stop] + ', Sri Lanka';
         void Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination) + '&travelmode=driving')
           .catch(() => setError('Could not open Google Maps.'));
@@ -120,7 +121,8 @@ function Driver() {
           apply(await request<Trip>('trips/' + trip.id + '/start', { pin })); setPin('');
         })} />
       </>}
-      {trip.status === 'in_progress' && <Button label="Record cash and finish" disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/complete', {})))} />}
+      {trip.status==='in_progress' && (trip.completedStops??0)<(trip.mapDetails?.stops?.length??0) && <Button label={'Complete stop '+((trip.completedStops??0)+1)} disabled={busy||stale} onPress={()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/stop-complete',{version:trip.version})))}/>}
+      {trip.status === 'in_progress' && (trip.completedStops??0)>=(trip.mapDetails?.stops?.length??0) && <Button label="Record cash and finish" disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/complete', {})))} />}
       {['completed','cancelled'].includes(trip.status) && <Button label="Back to offers" onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
     </View> : <>
       {!check ? <Text style={styles.muted}>Checking verification…</Text> :
