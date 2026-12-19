@@ -65,7 +65,7 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
     {check.status === 'pending' && <Text style={styles.muted}>Your documents are with dispatch. Offers will appear here once approved.</Text>}
     {check.status === 'suspended' && <Text style={styles.muted}>Contact dispatch to reopen your review.</Text>}
     {editable && <>
-      <Text style={styles.muted}>Submit all three documents for review before taking rides. Use sample documents only in staging.</Text>
+      <Text style={styles.muted}>Submit your licence, registration and insurance for review before taking rides.</Text>
       {(Object.keys(labels) as Field[]).map(field => {
         const date = field.endsWith('Until');
         return <View key={field}>

@@ -1,3 +1,4 @@
+import {Reveal,RouteSummary,Tile} from './Design';
 import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
 import {TrafficEta} from './TrafficEta';
@@ -34,7 +35,7 @@ function OfferCard({ offer, disabled, respond }: {
   return <View style={styles.card}>
     <Text style={seconds <= 10 ? styles.error : styles.muted}>{seconds ? seconds + ' seconds to respond' : 'Offer expired'}</Text>
     {offer.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(offer.pickupAt)}</Text>}
-    <Text style={styles.heading}>{offer.pickup} → {offer.dropoff}</Text>
+    <RouteSummary pickup={offer.pickup} dropoff={offer.dropoff}/>
     <Text style={styles.body}>{fare(offer.fareMinor)} · Cash</Text>
     <Button label="Accept ride" disabled={disabled || !seconds} onPress={() => respond('accept')} />
     <Button secondary label="Decline" disabled={disabled || !seconds} onPress={() => respond('decline')} />
@@ -95,15 +96,15 @@ function Driver() {
     finally { pending.current = false; setBusy(false); }
   }
   return <>
-    <Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : check?.status === 'approved' ? 'Ride offers' : 'Driver & vehicle'}</Text>
+    <Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : check?.status === 'approved' ? 'Driver dashboard' : 'Driver & vehicle'}</Text></Reveal>
     <Safety tripId={trip&&['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
-      <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
-      {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
+      <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
+      {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
       {['assigned','arrived','in_progress'].includes(trip.status) && <TripSharing key={'share:'+trip.id} id={trip.id}/>}
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
@@ -132,7 +133,7 @@ function Driver() {
       {!check ? <Text style={styles.muted}>Checking verification…</Text> :
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
-      <Text style={styles.muted}>{!loaded ? 'Checking for offers…' : offers.length ? 'Choose an offer to see your next pickup.' : 'New offers will appear here.'}</Text>
+      <Text style={styles.heading}>Ride offers</Text><Text style={styles.muted}>{!loaded ? 'Checking for offers…' : offers.length ? 'Choose an offer to see your next pickup.' : 'New offers will appear here.'}</Text>
       {offers.map(offer => <OfferCard key={offer.id} offer={offer} disabled={busy || stale}
         respond={decision => void action(async () => {
           const path = 'offers/' + offer.id + '/' + decision;
