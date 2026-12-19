@@ -28,10 +28,11 @@ module.exports = {
   }], ['expo-local-authentication', {
     faceIDPermission: 'Allow $(PRODUCT_NAME) to use Face ID to unlock your signed-in account.',
   }], ['expo-location', {
-    locationWhenInUsePermission: 'Find nearby rides or share your position with your assigned rider while Driver is open.',
+    locationWhenInUsePermission: 'Find nearby rides or share your position with your assigned rider while you are online, including when Driver is minimized.',
     locationAlwaysPermission: false,
     locationAlwaysAndWhenInUsePermission: false,
-    isAndroidBackgroundLocationEnabled: false,
+    isAndroidBackgroundLocationEnabled: true,
+    isAndroidForegroundServiceEnabled: true,
     isIosBackgroundLocationEnabled: false,
   }]],
   orientation: 'portrait',

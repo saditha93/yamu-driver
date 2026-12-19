@@ -102,7 +102,7 @@ function Driver() {
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) &&
         <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={trip.mapDetails.dropoff}/>}
-      {['assigned','arrived','in_progress'].includes(trip.status) && <LocationSharing key={trip.id} tripId={trip.id} />}
+      <LocationSharing tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined} />
       {['assigned','in_progress'].includes(trip.status) && <Button secondary label="Open in Google Maps" onPress={() => {
         const stop = trip.status === 'assigned' ? 'pickup' : 'dropoff';
         const point = trip.mapDetails?.[stop];

@@ -1,3 +1,4 @@
+import { stopTracking } from './backgroundLocation';
 import { disconnectPush } from './RideAlerts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -38,6 +39,7 @@ export function useSession(role: 'rider' | 'driver') {
     setAccess('clearing');
     setBusy(false);
     try {
+      await stopTracking();
       await disconnectPush();
       await auth.auth.signOut({ scope: 'local' });
       // A network error revoking the remote session is safe only if local
@@ -86,6 +88,7 @@ export function useSession(role: 'rider' | 'driver') {
     accessEvents.add(rejected);
     const { data: { subscription } } = client.onAuthStateChange(event => {
       if (event === 'SIGNED_OUT' && !clearing.current) {
+        void stopTracking();
         void disconnectPush();
         generation.current++;
         identity.current = unlocked.current = '';
