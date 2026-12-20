@@ -107,6 +107,7 @@ function Driver() {
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
       {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
+      {trip.guestName && <Text style={styles.body}>Guest passenger · {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
 
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
