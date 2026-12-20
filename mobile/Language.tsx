@@ -4,6 +4,9 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ chatNear:['I am 2 mins away','මම විනාඩි 2කින් එනවා','நான் 2 நிமிடங்களில் வருகிறேன்'],
+ chatArrived:['Arrived at main gate','ප්‍රධාන ගේට්ටුවට ආවා','பிரதான வாயிலுக்கு வந்துவிட்டேன்'],
+ chatTraffic:['Traffic ahead, 3 mins','ඉදිරියේ තදබදය, විනාඩි 3ක්','முன்னால் போக்குவரத்து, 3 நிமிடங்கள்'],
  rideChat:['Ride chat','ගමන් කතාබහ','பயண உரையாடல்'],
  closeRideChat:['Close chat','කතාබහ වසන්න','உரையாடலை மூடு'],
  rideChatEmpty:['No messages yet','තවම පණිවිඩ නැත','இன்னும் செய்திகள் இல்லை'],
