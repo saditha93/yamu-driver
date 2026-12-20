@@ -146,3 +146,28 @@ export function HeritageHero({icon,title,subtitle,children}:{icon:IconName;title
     {children}
   </View></Reveal>;
 }
+
+export function MapLoading(){
+  const motion=useMotion();
+  const progress=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{
+    if(!motion){progress.setValue(.5);return;}
+    progress.setValue(0);
+    const animation=Animated.loop(Animated.timing(progress,{
+      toValue:1,duration:1150,easing:Easing.linear,useNativeDriver:true,isInteraction:false,
+    }));
+    animation.start();
+    return()=>animation.stop();
+  },[motion,progress]);
+  return <View pointerEvents="none" style={{position:'absolute',inset:0,backgroundColor:palette['map-land'],alignItems:'center',justifyContent:'center',padding:18,gap:12}}>
+    <Contours/>
+    <Icon name="mapPin" size={30}/>
+    <View style={{width:100,height:5,borderRadius:99,overflow:'hidden',backgroundColor:palette['bg-surface-3']}}>
+      <Animated.View style={{width:200,height:5,transform:[{translateX:progress.interpolate({inputRange:[0,1],outputRange:[-200,100]})}]}}>
+        <Svg width={200} height={5}><Defs><LinearGradient id="mapShimmer" x1="0%" y1="0%" x2="100%" y2="0%">
+          <Stop offset=".2" stopColor={palette['bg-surface-3']}/><Stop offset=".5" stopColor={palette['brand-accent']}/><Stop offset=".8" stopColor={palette['bg-surface-3']}/>
+        </LinearGradient></Defs><Rect width={200} height={5} fill="url(#mapShimmer)"/></Svg>
+      </Animated.View>
+    </View>
+  </View>;
+}
