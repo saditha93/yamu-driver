@@ -1,3 +1,7 @@
+import {useFonts} from 'expo-font';
+import {Fraunces_700Bold,Fraunces_800ExtraBold} from '@expo-google-fonts/fraunces';
+import {PlusJakartaSans_400Regular,PlusJakartaSans_500Medium,PlusJakartaSans_700Bold} from '@expo-google-fonts/plus-jakarta-sans';
+import {JetBrainsMono_700Bold} from '@expo-google-fonts/jetbrains-mono';
 import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
 import {HeritageHero,Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
@@ -173,4 +177,7 @@ function Driver() {
   </>;
 }
 
-export default function App() { return <LanguageProvider><Shell role="driver"><Driver /></Shell></LanguageProvider>; }
+export default function App() {
+  const [loaded,error]=useFonts({Fraunces_700Bold,Fraunces_800ExtraBold,PlusJakartaSans_400Regular,PlusJakartaSans_500Medium,PlusJakartaSans_700Bold,JetBrainsMono_700Bold});
+  if(!loaded&&!error)return null;
+  return <LanguageProvider><Shell role="driver"><Driver /></Shell></LanguageProvider>; }
