@@ -97,9 +97,11 @@ export function HistoryList() {
   </>;
 }
 
+type Finance={balance:{commissionMinor:number;netMinor:number;settledMinor:number;adjustedMinor:number;balanceMinor:number};entries:{id:string;kind:string;amountMinor:number;reference:string;createdAt:string}[]};
 type Totals = { today: number; week: number; total: number; rides: number; average: number | null; ratings: number };
 export function Earnings({standalone=false}:{standalone?:boolean}={}) {
   const [data, setData] = useState<Totals>();
+  const [finance,setFinance]=useState<Finance>();
   const [open, setOpen] = useState(true);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -107,6 +109,7 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
     const controller = new AbortController();
     setData(undefined);
     setFailed(false);
+    request<Finance>('finance',undefined,controller.signal).then(result=>{if(!controller.signal.aborted)setFinance(result);}).catch(()=>{if(!controller.signal.aborted)setFinance(undefined);});
     request<Totals>('earnings', undefined, controller.signal)
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
@@ -121,7 +124,17 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
         <Text style={styles.body}>Since Monday · {fare(data.week)}</Text>
         <Text style={styles.body}>All time · {fare(data.total)} · {data.rides} rides</Text>
         <Text style={styles.heading}>{data.average == null ? 'No ratings yet' : '★ ' + data.average.toFixed(2) + '/5 · ' + data.ratings + ' ratings'}</Text>
-        <Text style={styles.muted}>Gross cash fares before expenses or fees. Dates use Sri Lanka time.</Text>
+        {finance ? <>
+          <Text style={styles.heading}>Commission balance</Text>
+          <Text style={styles.body}>Commission · {fare(finance.balance.commissionMinor)}</Text>
+          <Text style={styles.body}>Net earnings · {fare(finance.balance.netMinor)}</Text>
+          <Text style={styles.body}>Settled · {fare(finance.balance.settledMinor)}</Text>
+          <Text style={styles.body}>Adjustments · {fare(finance.balance.adjustedMinor)}</Text>
+          <Text style={styles.heading}>Outstanding · {fare(finance.balance.balanceMinor)}</Text>
+          <Text style={styles.heading}>Recent settlements and adjustments</Text>
+          {finance.entries.map(e=><View key={e.id}><Text style={styles.body}>{e.kind==='settlement'?'Settlement':'Adjustment'} · {fare(e.amountMinor)}</Text><Text style={styles.muted}>{e.reference} · {new Date(e.createdAt).toLocaleDateString()}</Text><Text selectable style={styles.muted}>Receipt {e.id}</Text></View>)}
+        </> : <Text style={styles.muted}>Commission details unavailable. Reopen earnings to refresh.</Text>}
+        <Text style={styles.muted}>Gross cash fares use Sri Lanka time.</Text>
       </> : <Text style={styles.muted}>{failed ? 'Reopen earnings to retry.' : 'Loading earnings…'}</Text>}
     </View>}
   </>;
