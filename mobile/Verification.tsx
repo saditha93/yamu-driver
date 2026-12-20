@@ -15,7 +15,7 @@ type Kind = keyof typeof documents;
 type Photo = { uri: string; base64: string };
 export type Check = Partial<Record<Field, string>> & {
   status: 'missing' | 'pending' | 'rejected' | 'approved' | 'expired' | 'suspended';
-  revision?: string; reason?: string;
+  revision?: string; reason?: string;categoryCode?:string;
 };
 
 export function Verification({ check, submitted }: { check: Check; submitted: (next: Check) => void }) {
@@ -60,6 +60,7 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
       missing: 'Verify your driver account', rejected: 'Corrections needed', expired: 'Renew your documents',
       suspended: 'Approval suspended', pending: 'Under review', approved: 'Verified',
     }[check.status]}</Text>
+    {!!check.categoryCode&&<Text style={styles.muted}>Vehicle category · {check.categoryCode}</Text>}
     {!!check.plate && <Text style={styles.body}>{check.colour} {check.vehicle} · {check.plate}</Text>}
     {!!check.reason && <Text style={styles.body}>Reviewer note · {check.reason}</Text>}
     {check.status === 'pending' && <Text style={styles.muted}>Your documents are with dispatch. Offers will appear here once approved.</Text>}

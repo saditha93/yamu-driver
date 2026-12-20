@@ -18,7 +18,7 @@ function pickupTime(iso: string) {
   }) + ' · Sri Lanka';
 }
 
-type Offer = { pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number; mapDetails?:Trip['mapDetails'] };
+type Offer = { categoryName?:string; pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number; mapDetails?:Trip['mapDetails'] };
 
 function OfferCard({ offer, disabled, respond }: {
   offer: Offer; disabled: boolean; respond: (decision: 'accept' | 'decline') => void;
@@ -36,6 +36,7 @@ function OfferCard({ offer, disabled, respond }: {
     <StatusIllustration kind="car" title="New ride" subtitle={seconds?seconds+" seconds to accept":"Offer expired"} animate={seconds>0&&!disabled}/>
     {offer.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(offer.pickupAt)}</Text>}
     <RouteSummary pickup={offer.pickup} dropoff={offer.dropoff}/>
+    {!!offer.categoryName&&<Text style={styles.heading}>{offer.categoryName}</Text>}
     <View style={{padding:14,backgroundColor:"#e3f0ea",borderRadius:16}}><Text style={styles.muted}>Cash fare</Text><Text style={[styles.title,{fontSize:32}]}>{fare(offer.fareMinor)}</Text>{!!offer.mapDetails?.stops?.length&&<Text style={styles.body}>{offer.mapDetails.stops.length} intermediate stops</Text>}</View>
     <Button icon="check" label="Accept ride" disabled={disabled || !seconds} onPress={() => respond('accept')} />
     <Button icon="close" secondary label="Decline" disabled={disabled || !seconds} onPress={() => respond('decline')} />
@@ -105,6 +106,7 @@ function Driver() {
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
+      {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
 
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
