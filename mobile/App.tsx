@@ -2,6 +2,7 @@ import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
 import {HeritageHero,Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
+import {TripChat} from './TripChat';
 import {TripSharing} from './TripSharing';
 import {TrafficEta} from './TrafficEta';
 import {DriverMap} from './DriverMap';
@@ -144,7 +145,7 @@ function Driver() {
       {trip.status === 'in_progress' && (trip.completedStops??0)>=(trip.mapDetails?.stops?.length??0) && <Button icon="receipt" label={t('finishRide')} disabled={busy || stale} onPress={()=>Alert.alert(t('finishRide'), t('cashReceived')+' · '+fare(trip.fareMinor),[{text:t('back'),style:'cancel'},{text:t('cashConfirm'),onPress:()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/complete',{})))}])} />}
       {!['completed','cancelled'].includes(trip.status)&&<DriverMap trip={trip}/>}
       <Safety tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
-      {['assigned','arrived','in_progress'].includes(trip.status)&&<TripSharing key={'share:'+trip.id} id={trip.id}/>}
+      {['assigned','arrived','in_progress'].includes(trip.status)&&<><TripChat key={'chat:'+trip.id} id={trip.id}/><TripSharing key={'share:'+trip.id} id={trip.id}/></>}
       <LocationSharing tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
       {['completed','cancelled'].includes(trip.status) && <Button icon="home" label={t('backOffers')} onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
     </View> : <>
