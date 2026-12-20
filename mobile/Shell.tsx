@@ -1,19 +1,21 @@
+import { Verification,type Check } from './Verification';
 import {languages,useLanguage,type Message} from './Language';
 import {HistoryList,Earnings} from './History';
-import {Icon,HeritageHero,type IconName} from './Design';
+import {BrandEmblem,Contours,Icon,HeritageHero,OnboardingArt,Reveal,type IconName} from './Design';
 import { RideAlerts } from './RideAlerts';
 import { useSession } from './useSession';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Image, Modal, StatusBar, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, BackHandler, StatusBar, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { auth, fare, type Trip } from './client';
+import { auth, fare, request, type Trip } from './client';
 
-const colors = { ink: '#102A24', teal: '#0B3F36', amber: '#FFB82E', paper: '#F5F1E6', muted: '#43615A' };
+import {palette} from './HeritageAssets';
+
+const colors = { ink: palette.ink, teal: palette['brand-primary'], amber: palette['brand-accent'], paper: palette['bg-canvas'], muted: palette['ink-secondary'] };
 export const styles = StyleSheet.create({
   canvas: { backgroundColor: colors.paper, flex: 1 },
   header: { paddingTop: 10, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logo: { width: 40, height: 40, borderRadius: 9 },
   brand: { color: 'white', fontSize: 21, fontWeight: '800', flex: 1 },
   page: { padding: 18, gap: 14, paddingBottom: 28 },
   card: { padding: 17, borderWidth: 1, borderColor: '#E0D9C8', borderRadius: 22, backgroundColor: 'white', gap: 12 },
@@ -59,6 +61,21 @@ const receiptStyles = StyleSheet.create({
   panel: { padding: 14, gap: 6, borderRadius: 12, backgroundColor: '#e7f4ed' },
 });
 
+function DocumentsTab(){
+  const {t}=useLanguage();
+  const [check,setCheck]=useState<Check>();
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    request<Check>('drivers/me/verification',undefined,ctrl.signal)
+      .then(value=>{if(!ctrl.signal.aborted)setCheck(value);})
+      .catch(()=>{if(!ctrl.signal.aborted)setFailed(true);});
+    return()=>ctrl.abort();
+  },[]);
+  if(failed)return <Text role="alert" style={styles.error}>{t('stale')}</Text>;
+  return check?<Verification key={check.revision??'new'} check={check} submitted={setCheck}/>:<Text style={styles.muted}>{t('verification')}</Text>;
+}
+
 const tour: ReadonlyArray<{icon:IconName;title:Message}> = [
   {icon:'receipt',title:'tourDocs'},
   {icon:'power',title:'tourOnline'},
@@ -86,8 +103,17 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [account, setAccount] = useState(false);
-  const [section,setSection]=useState<'rides'|'earnings'>();
+  const [section,setSection]=useState<'earnings'|'docs'>();
   const scroll=useRef<ScrollView>(null);
+  useEffect(()=>{
+    if(!section&&!account)return;
+    const back=BackHandler.addEventListener('hardwareBackPress',()=>{
+      setSection(undefined);
+      setAccount(false);
+      return true;
+    });
+    return()=>back.remove();
+  },[section,account]);
   useEffect(()=>{if(access!=='ready')setSection(undefined);},[access]);
   useEffect(()=>{if(access!=='ready')setAccount(false);},[access]);
   useEffect(() => {
@@ -109,12 +135,14 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     setPassword('');
   }
   return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
+    <Contours/><StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><BrandEmblem/><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
       : access === 'login' && tourStep!==undefined ? <>
-        <HeritageHero key={tourStep} icon={tour[tourStep].icon} title={t(tour[tourStep].title)} subtitle={`${tourStep+1} / ${tour.length}`}/>
+        <HeritageHero key={tourStep} icon={tour[tourStep].icon} title={t(tour[tourStep].title)} ><OnboardingArt step={tourStep}/><View style={{flexDirection:'row',justifyContent:'center',gap:7}}>
+          {tour.map(({title},index)=><Pressable key={title} accessibilityRole="button" accessibilityLabel={t(title)} accessibilityState={{selected:index===tourStep}} onPress={()=>setTourStep(index)} hitSlop={10} style={{width:index===tourStep?26:8,height:8,borderRadius:99,backgroundColor:index===tourStep?colors.amber:'rgba(255,255,255,0.32)'}}/>)}
+        </View></HeritageHero>
         <Button label={t(tourStep===tour.length-1?'signIn':'next')} onPress={()=>setTourStep(tourStep===tour.length-1?undefined:tourStep+1)}/>
         {tourStep>0&&<Button secondary label={t('back')} onPress={()=>setTourStep(tourStep-1)}/>}
         {tourStep<tour.length-1&&<Button secondary label={t('signIn')} onPress={()=>setTourStep(undefined)}/>}
@@ -140,12 +168,16 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         <Button label="Retry now" onPress={() => void restore()} />
         <Button secondary label={t('signOut')} onPress={() => void signOut()} />
       </View> : access === 'ready' ? <>
-        {children}
-        <Modal visible={account} animationType="slide" onRequestClose={()=>setAccount(false)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Text style={styles.title}>{t('account')}</Text>{languagePicker}<View style={styles.card}><RideAlerts role={role}/>
+        <View style={{display:!section&&!account?'flex':'none',gap:14}}>{children}</View>
+        {account&&<Reveal key="profile" duration={220}><Text style={styles.title}>{t('profile')}</Text>{languagePicker}<View style={styles.card}><RideAlerts role={role}/>
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         {label && <Button secondary disabled={busy} label={enabled ? 'Turn off biometric unlock' : 'Enable ' + label}
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}
-        <Button secondary disabled={busy} label={t('signOut')} onPress={() => {setAccount(false);void signOut();}} /></View><Button secondary label={t('back')} onPress={()=>setAccount(false)}/></ScrollView></SafeAreaView></Modal>
+        <Button secondary disabled={busy} label={t('signOut')} onPress={() => {setAccount(false);void signOut();}} /></View></Reveal>}
+        {section&&<Reveal key={section} duration={220}>
+          <Text accessibilityRole="header" style={styles.title}>{t(section)}</Text>
+          {section==='docs'?<DocumentsTab/>:<><Earnings standalone/><HistoryList/></>}
+        </Reveal>}
       </> : <>
         <HeritageHero icon={role==='rider'?'car':'route'} title={t(role==='rider'?'riderWelcome':'driverWelcome')}/>
         <View style={styles.card}>
@@ -175,8 +207,21 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         {languagePicker}
       </>}
     </ScrollView>
-    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:'white',borderTopWidth:1,borderColor:'#dce6e1'}}><View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:8,gap:4}}>{(['home','rides', 'earnings', 'account'] as const).map(item=>{const icon:IconName=item==='home'?'home':item==='rides'?'route':item==='account'?'user':'wallet';const selected=item==='home'&&!section&&!account||item===section||item==='account'&&account;return <Pressable key={item} accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={t(item==='rides'?'myRides':item)} onPress={()=>{if(item==='home'){setSection(undefined);setAccount(false);scroll.current?.scrollTo({y:0,animated:false});}else if(item==='account')setAccount(true);else setSection(item);}} style={{flex:1,minHeight:58,borderRadius:15,backgroundColor:selected?'#FFE3A4':'white',alignItems:'center',justifyContent:'center',padding:5,gap:3}}><Icon name={icon} size={25}/><Text style={{fontSize:14,fontWeight:'700',color:'#173e38',textAlign:'center'}}>{t(item)}</Text></Pressable>;})}</View></SafeAreaView>}
-    {access==='ready'&&section&&<Modal visible={true} animationType="slide" onRequestClose={()=>setSection(undefined)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Pressable accessibilityRole="button" accessibilityLabel={t('back')} onPress={()=>setSection(undefined)} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:54}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View><Text style={styles.title}>{t(section==='rides'?'myRides':'earnings')}</Text></Pressable>{section==='rides'?<HistoryList/>:<Earnings standalone/>}</ScrollView></SafeAreaView></Modal>}
+    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:palette['bg-surface'],borderTopWidth:1,borderColor:palette.border}}>
+      <View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:6}}>
+        {([['home','drive','car'], ['earnings','earnings','chart'], ['docs','docs','fileCheck'], ['account','profile','user']] as const).map(([item,label,icon])=>{
+          const selected=item==='home'&&!section&&!account||item===section||item==='account'&&account;
+          const color=selected?palette['brand-primary']:palette['ink-secondary'];
+          return <Pressable key={item} accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={t(label)} onPress={()=>{
+            setAccount(item==='account');
+            setSection(item==='home'||item==='account'?undefined:item);
+            scroll.current?.scrollTo({y:0,animated:false});
+          }} style={{flex:1,minHeight:48,borderRadius:12,backgroundColor:selected?palette['brand-accent-soft']:palette['bg-surface'],transform:[{translateY:selected?-1:0}],alignItems:'center',justifyContent:'center',padding:5,gap:3}}>
+            <Icon name={icon} size={18} color={color}/><Text style={{fontSize:12,fontWeight:'800',color,textAlign:'center'}}>{t(label)}</Text>
+          </Pressable>;
+        })}
+      </View>
+    </SafeAreaView>}
     {hidden && <View style={[StyleSheet.absoluteFill, {backgroundColor: colors.teal}]} />}
   </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>;
 }
