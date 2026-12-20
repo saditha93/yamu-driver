@@ -126,7 +126,7 @@ function Driver() {
         const point = trip.status==='in_progress' ? trip.mapDetails?.stops?.[trip.completedStops??0]??trip.mapDetails?.dropoff : trip.mapDetails?.[stop];
         const destination = point ? point.latitude + ',' + point.longitude : trip[stop] + ', Sri Lanka';
         void Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination) + '&travelmode=driving')
-          .catch(() => setError('Could not open Google Maps.'));
+          .catch(() => setError(t('mapsError')));
       }} />}
       {trip.status === 'assigned' && <Button icon="pin" label={t('arrival')} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/arrive', {})))} />}
       {trip.status === 'arrived' && <>
@@ -142,13 +142,13 @@ function Driver() {
       <Safety tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
       {['assigned','arrived','in_progress'].includes(trip.status)&&<TripSharing key={'share:'+trip.id} id={trip.id}/>}
       <LocationSharing tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
-      {['completed','cancelled'].includes(trip.status) && <Button icon="home" label="Back to offers" onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
+      {['completed','cancelled'].includes(trip.status) && <Button icon="home" label={t('backOffers')} onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
     </View> : <>
       {!check ? <Text style={styles.muted}>Checking verification…</Text> : check.status!=='approved'&&
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
       {!offers.length&&<><LocationSharing/><DriverMap/></>}
-      <Text style={styles.heading}>{offers.length?'Incoming rides':'Ride requests'}</Text>{!offers.length&&<Text style={styles.muted}>{loaded?'New rides will appear here.':'Checking for rides…'}</Text>}
+      <Text style={styles.heading}>{offers.length?t('incomingRides'):t('rideRequests')}</Text>{!offers.length&&<Text style={styles.muted}>{loaded?t('newRides'):t('checkingRides')}</Text>}
       {offers.map(offer => <OfferCard key={offer.id} offer={offer} disabled={busy || stale}
         respond={decision => void action(async () => {
           const path = 'offers/' + offer.id + '/' + decision;

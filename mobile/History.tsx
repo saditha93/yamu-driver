@@ -1,3 +1,4 @@
+import {useLanguage} from './Language';
 import {RouteSummary,Tile,Reveal} from './Design';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
@@ -11,6 +12,7 @@ type Page = { items: Entry[]; next: string | null };
 const when = new Intl.DateTimeFormat('en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
 
 function Report({ id, initial }: { id: string; initial: Issue | null }) {
+  const {t}=useLanguage();
   const [issue, setIssue] = useState(initial);
   const [open, setOpen] = useState(false);
   const [category, choose] = useState('');
@@ -28,19 +30,19 @@ function Report({ id, initial }: { id: string; initial: Issue | null }) {
     <Text style={styles.body}>Support · {issue.category} · {issue.status}</Text>
     {!!issue.reply && <Text selectable style={styles.body}>Dispatch · {issue.reply}</Text>}
   </View>;
-  if (!open) return <Button secondary label="Report a problem" onPress={() => setOpen(true)} />;
+  if (!open) return <Button secondary label={t('reportProblem')} onPress={() => setOpen(true)} />;
   return <>
-    <Text style={styles.heading}>Contact dispatch</Text>
+    <Text style={styles.heading}>{t('contactDispatch')}</Text>
     <Text style={styles.muted}>One report per ride. For emergencies, contact local emergency services directly.</Text>
     {['Fare', 'Lost item', 'Conduct', 'Other'].map(value =>
       <Button key={value} secondary={value !== category} disabled={busy} label={(value === category ? '✓ ' : '') + value}
         onPress={() => choose(value)} />)}
     <TextInput accessibilityLabel="Problem details" multiline maxLength={1000} editable={!busy}
-      style={[styles.input, { minHeight: 90 }]} placeholder="What happened? Leave out passwords and PINs."
+      style={[styles.input, { minHeight: 90 }]} placeholder={t('reportPlaceholder')}
       placeholderTextColor="#536761" value={details} onChangeText={edit} />
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     <Button disabled={busy || !category || details.trim().length < 5} label={busy ? 'Sending…' : 'Send report'} onPress={() => void send()} />
-    <Button secondary disabled={busy} label="Cancel report" onPress={() => setOpen(false)} />
+    <Button secondary disabled={busy} label={t('cancelReport')} onPress={() => setOpen(false)} />
   </>;
 }
 
@@ -71,6 +73,7 @@ export function RideHistory() {
 }
 
 export function HistoryList() {
+  const {t}=useLanguage();
   const [items, setItems] = useState<Entry[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [query, setQuery] = useState({ cursor: '' });
@@ -90,18 +93,19 @@ export function HistoryList() {
     return () => controller.abort();
   }, [query]);
   return <>
-    <Text style={styles.heading}>Your rides</Text>
+    <Text style={styles.heading}>{t('yourRides')}</Text>
     {items.map(item => <Record key={item.id} item={item} />)}
-    {busy ? <Text style={styles.muted}>Loading rides…</Text> : failed ?
-      <Button secondary label="Retry loading rides" onPress={() => setQuery({ ...query })} /> :
-      next ? <Button secondary label="Earlier rides" onPress={() => setQuery({ cursor: next })} /> :
-      !items.length && <Text style={styles.muted}>No past rides yet.</Text>}
+    {busy ? <Text style={styles.muted}>{t('loadingRides')}</Text> : failed ?
+      <Button secondary label={t('retryHistory')} onPress={() => setQuery({ ...query })} /> :
+      next ? <Button secondary label={t('earlierRides')} onPress={() => setQuery({ cursor: next })} /> :
+      !items.length && <Text style={styles.muted}>{t('noHistory')}</Text>}
   </>;
 }
 
 type Finance={balance:{commissionMinor:number;netMinor:number;settledMinor:number;adjustedMinor:number;balanceMinor:number};entries:{id:string;kind:string;amountMinor:number;reference:string;createdAt:string}[]};
 type Totals = { today: number; week: number; total: number; rides: number; average: number | null; ratings: number };
 export function Earnings({standalone=false}:{standalone?:boolean}={}) {
+  const {t}=useLanguage();
   const [data, setData] = useState<Totals>();
   const [finance,setFinance]=useState<Finance>();
   const [open, setOpen] = useState(true);
@@ -127,13 +131,13 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
         <Text style={styles.body}>All time · {fare(data.total)} · {data.rides} rides</Text>
         <Text style={styles.heading}>{data.average == null ? 'No ratings yet' : '★ ' + data.average.toFixed(2) + '/5 · ' + data.ratings + ' ratings'}</Text>
         {finance ? <>
-          <Text style={styles.heading}>Commission balance</Text>
+          <Text style={styles.heading}>{t('commissionBalance')}</Text>
           <Text style={styles.body}>Commission · {fare(finance.balance.commissionMinor)}</Text>
           <Text style={styles.body}>Net earnings · {fare(finance.balance.netMinor)}</Text>
           <Text style={styles.body}>Settled · {fare(finance.balance.settledMinor)}</Text>
           <Text style={styles.body}>Adjustments · {fare(finance.balance.adjustedMinor)}</Text>
           <Text style={styles.heading}>Outstanding · {fare(finance.balance.balanceMinor)}</Text>
-          <Text style={styles.heading}>Recent settlements and adjustments</Text>
+          <Text style={styles.heading}>{t('settlementHistory')}</Text>
           {finance.entries.map(e=><View key={e.id}><Text style={styles.body}>{e.kind==='settlement'?'Settlement':'Adjustment'} · {fare(e.amountMinor)}</Text><Text style={styles.muted}>{e.reference} · {new Date(e.createdAt).toLocaleDateString()}</Text><Text selectable style={styles.muted}>Receipt {e.id}</Text></View>)}
         </> : <Text style={styles.muted}>Commission details unavailable. Reopen earnings to refresh.</Text>}
         <Text style={styles.muted}>Gross cash fares use Sri Lanka time.</Text>
