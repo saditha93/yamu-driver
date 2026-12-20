@@ -1,3 +1,4 @@
+import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
 import {Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
@@ -9,7 +10,7 @@ import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { Alert, Linking, Text, TextInput, View } from 'react-native';
-import { fare, request, statusLabel, type Trip } from './client';
+import { fare, request, type Trip } from './client';
 import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
 function pickupTime(iso: string) {
@@ -24,6 +25,7 @@ type Offer = { categoryName?:string; pickupAt?: string; expiresAt: string; serve
 function OfferCard({ offer, disabled, respond }: {
   offer: Offer; disabled: boolean; respond: (decision: 'accept' | 'decline') => void;
 }) {
+  const {t}=useLanguage();
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const remaining = Date.parse(offer.expiresAt) - (offer.serverTime ? Date.parse(offer.serverTime) : Date.now());
@@ -34,17 +36,18 @@ function OfferCard({ offer, disabled, respond }: {
     return () => clearInterval(timer);
   }, [offer.expiresAt, offer.serverTime]);
   return <View style={styles.card}>
-    <StatusIllustration kind="car" title="New ride" subtitle={seconds?seconds+" seconds to accept":"Offer expired"} animate={seconds>0&&!disabled}/>
+    <StatusIllustration kind="car" title={t('newOffer')} subtitle={seconds?seconds+" seconds to accept":"Offer expired"} animate={seconds>0&&!disabled}/>
     {offer.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(offer.pickupAt)}</Text>}
     <RouteSummary pickup={offer.pickup} dropoff={offer.dropoff}/>
     {!!offer.categoryName&&<Text style={styles.heading}>{offer.categoryName}</Text>}
     <View style={{padding:14,backgroundColor:"#e3f0ea",borderRadius:16}}><Text style={styles.muted}>Cash fare</Text><Text style={[styles.title,{fontSize:32}]}>{fare(offer.fareMinor)}</Text>{!!offer.mapDetails?.stops?.length&&<Text style={styles.body}>{offer.mapDetails.stops.length} intermediate stops</Text>}</View>
-    <Button icon="check" label="Accept ride" disabled={disabled || !seconds} onPress={() => respond('accept')} />
-    <Button icon="close" secondary label="Decline" disabled={disabled || !seconds} onPress={() => respond('decline')} />
+    <Button icon="check" label={t('accept')} disabled={disabled || !seconds} onPress={() => respond('accept')} />
+    <Button icon="close" secondary label={t('decline')} disabled={disabled || !seconds} onPress={() => respond('decline')} />
   </View>;
 }
 
 function Driver() {
+  const {t}=useLanguage();
   const [trip, setTrip] = useState<Trip>();
   const ride = useRef<Trip | undefined>(undefined);
   const generation = useRef(0);
@@ -99,42 +102,42 @@ function Driver() {
     finally { pending.current = false; setBusy(false); }
   }
   return <>
-    <Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : check?.status === 'approved' ? 'Drive' : 'Driver & vehicle'}</Text></Reveal>
+    <Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip ? t(trip.status) : check?.status === 'approved' ? t('drive') : t('verification')}</Text></Reveal>
 
-    {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
+    {stale && <Text accessibilityRole="alert" style={styles.error}>{t('stale')}</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
       {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
-      <PickupWait trip={trip} disabled={busy||stale} onNoShow={()=>Alert.alert('Passenger no-show?','Confirm the passenger has not arrived.',[{text:'Keep waiting',style:'cancel'},{text:'Confirm no-show',onPress:()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/no-show',{})))}])}/>
-      {!!trip.waitingMinor&&<Text style={styles.body}>Waiting charge included · {fare(trip.waitingMinor)}</Text>}
-      {!!trip.cancellationMinor&&<Text style={styles.body}>Cancellation fee assessed · {fare(trip.cancellationMinor)} · Uncollected</Text>}
+      <PickupWait trip={trip} disabled={busy||stale} onNoShow={()=>Alert.alert(t('noShow'),t('confirmNoShow'),[{text:t('keepWaiting'),style:'cancel'},{text:t('confirmNoShow'),onPress:()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/no-show',{})))}])}/>
+      {!!trip.waitingMinor&&<Text style={styles.body}>{t('waitIncluded')} · {fare(trip.waitingMinor)}</Text>}
+      {!!trip.cancellationMinor&&<Text style={styles.body}>{t('cancellationFee')} · {fare(trip.cancellationMinor)} · {t('uncollected')}</Text>}
 
-      {trip.guestName && <Text style={styles.body}>Guest passenger · {trip.guestName}</Text>}
+      {trip.guestName && <Text style={styles.body}>{t('guest')} · {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
 
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
-        <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
+        <Text style={styles.body}>{fare(trip.fareMinor)} · {t('cash')}</Text>}
 
-      {['assigned','in_progress'].includes(trip.status) && <Button icon="navigation" secondary label={trip.status==='assigned'?'Navigate to pickup':'Navigate to next stop'} onPress={() => {
+      {['assigned','in_progress'].includes(trip.status) && <Button icon="navigation" secondary label={trip.status==='assigned'?t('navigatePickup'):t('navigateStop')} onPress={() => {
         const stop = trip.status === 'assigned' ? 'pickup' : 'dropoff';
         const point = trip.status==='in_progress' ? trip.mapDetails?.stops?.[trip.completedStops??0]??trip.mapDetails?.dropoff : trip.mapDetails?.[stop];
         const destination = point ? point.latitude + ',' + point.longitude : trip[stop] + ', Sri Lanka';
         void Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination) + '&travelmode=driving')
           .catch(() => setError('Could not open Google Maps.'));
       }} />}
-      {trip.status === 'assigned' && <Button icon="pin" label="I have arrived" disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/arrive', {})))} />}
+      {trip.status === 'assigned' && <Button icon="pin" label={t('arrival')} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/arrive', {})))} />}
       {trip.status === 'arrived' && <>
-        <StatusIllustration kind="key" title="Ask for the PIN" subtitle="Enter the four numbers shown on the rider’s phone."/>
-        <TextInput accessibilityLabel="Pickup PIN" keyboardType="number-pad" maxLength={4} value={pin} onChangeText={value => setPin(value.replace(/[^0-9]/g, ''))} style={[styles.input,{fontSize:26,letterSpacing:5,textAlign:"center"}]} />
-        <Button icon="key" label="Start ride" disabled={busy || stale || pin.length !== 4} onPress={() => void action(async () => {
+        <StatusIllustration kind="key" title={t('askPin')} subtitle={t('pinInstructions')}/>
+        <TextInput accessibilityLabel={t('pickupCode')} keyboardType="number-pad" maxLength={4} value={pin} onChangeText={value => setPin(value.replace(/[^0-9]/g, ''))} style={[styles.input,{fontSize:26,letterSpacing:5,textAlign:"center"}]} />
+        <Button icon="key" label={t('startRide')} disabled={busy || stale || pin.length !== 4} onPress={() => void action(async () => {
           apply(await request<Trip>('trips/' + trip.id + '/start', { pin })); setPin('');
         })} />
       </>}
       {trip.status==='in_progress' && (trip.completedStops??0)<(trip.mapDetails?.stops?.length??0) && <Button icon="check" label={'Complete stop '+((trip.completedStops??0)+1)} disabled={busy||stale} onPress={()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/stop-complete',{version:trip.version})))}/>}
-      {trip.status === 'in_progress' && (trip.completedStops??0)>=(trip.mapDetails?.stops?.length??0) && <Button icon="receipt" label="Cash received · Finish ride" disabled={busy || stale} onPress={()=>Alert.alert('Finish ride?', 'Confirm cash received: '+fare(trip.fareMinor),[{text:'Back',style:'cancel'},{text:'Confirm cash',onPress:()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/complete',{})))}])} />}
+      {trip.status === 'in_progress' && (trip.completedStops??0)>=(trip.mapDetails?.stops?.length??0) && <Button icon="receipt" label={t('finishRide')} disabled={busy || stale} onPress={()=>Alert.alert(t('finishRide'), t('cashReceived')+' · '+fare(trip.fareMinor),[{text:t('back'),style:'cancel'},{text:t('cashConfirm'),onPress:()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/complete',{})))}])} />}
       {!['completed','cancelled'].includes(trip.status)&&<DriverMap trip={trip}/>}
       <Safety tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
       {['assigned','arrived','in_progress'].includes(trip.status)&&<TripSharing key={'share:'+trip.id} id={trip.id}/>}
@@ -165,4 +168,4 @@ function Driver() {
   </>;
 }
 
-export default function App() { return <Shell role="driver"><Driver /></Shell>; }
+export default function App() { return <LanguageProvider><Shell role="driver"><Driver /></Shell></LanguageProvider>; }

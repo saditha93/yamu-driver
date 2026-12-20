@@ -1,3 +1,4 @@
+import {useLanguage} from './Language';
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, Text } from 'react-native';
 import * as N from 'expo-notifications';
@@ -41,6 +42,7 @@ export async function disconnectPush() {
 
 type State='off'|'on'|'busy'|'denied'|'error';
 export function RideAlerts({role}:{role:'driver'|'rider'}) {
+  const {language,t}=useLanguage();
   const [state,setState]=useState<State>('off');
   const [revision,refresh]=useState(0);
   useEffect(()=>{
@@ -60,7 +62,7 @@ export function RideAlerts({role}:{role:'driver'|'rider'}) {
         }
         if (!optIn && old?.account!==id) return;
         if (rotated && old?.token===rotated) return;
-        await N.setNotificationChannelAsync('rides',{name:'Ride alerts',importance:N.AndroidImportance.HIGH,sound:'default'});
+        await N.setNotificationChannelAsync('rides',{name:t('alerts'),importance:N.AndroidImportance.HIGH,sound:'default'});
         await setupOfferChannel();
         const permission=await (optIn ? N.requestPermissionsAsync() : N.getPermissionsAsync());
         if (!permission.granted) {
@@ -70,7 +72,7 @@ export function RideAlerts({role}:{role:'driver'|'rider'}) {
         }
         const token=rotated ?? (await N.getDevicePushTokenAsync()).data;
         if (typeof token!=='string' || !active || generation!==start) return;
-        await request('push/register',{role,token,previous:old?.token});
+        await request('push/register',{role,token,previous:old?.token,language});
         await Store.setItemAsync(key,JSON.stringify({token,account:id}));
         if (active) setState('on');
       }).catch(()=>{if(active)setState('error');});
@@ -79,7 +81,7 @@ export function RideAlerts({role}:{role:'driver'|'rider'}) {
     const sub=N.addPushTokenListener(t=>{if(t.type==='android')sync(false,t.data);});
     const app=AppState.addEventListener('change',s=>{if(s==='active')sync();});
     return ()=>{active=false;sub.remove();app.remove();};
-  },[role,revision]);
+  },[role,revision,language]);
   if (!configured) return null;
   return <Pressable accessibilityRole="button" disabled={state==='busy'} style={{paddingVertical:14}}
     onPress={()=>{
@@ -89,8 +91,8 @@ export function RideAlerts({role}:{role:'driver'|'rider'}) {
       else refresh(n=>n+1);
     }}>
     <Text style={{color:'#104b41',fontWeight:'600',textAlign:'center'}}>
-      {{off:'Enable ride alerts',on:'Ride alerts on · Turn off',busy:'Updating alerts…',
-        denied:'Allow ride alerts in Settings',error:'Ride alerts unavailable · Retry'}[state]}
+      {{off:t('enableAlerts'),on:t('disableAlerts'),busy:t('updatingAlerts'),
+        denied:t('allowAlerts'),error:t('alertError')}[state]}
     </Text>
   </Pressable>;
 }
