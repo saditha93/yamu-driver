@@ -20,7 +20,7 @@ function pickupTime(iso: string) {
   }) + ' · Sri Lanka';
 }
 
-type Offer = { categoryName?:string; pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number; mapDetails?:Trip['mapDetails'] };
+type Offer = { originalFareMinor?:number;discountMinor?:number; categoryName?:string; pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number; mapDetails?:Trip['mapDetails'] };
 
 function OfferCard({ offer, disabled, respond }: {
   offer: Offer; disabled: boolean; respond: (decision: 'accept' | 'decline') => void;
@@ -39,6 +39,7 @@ function OfferCard({ offer, disabled, respond }: {
     <StatusIllustration kind="car" title={t('newOffer')} subtitle={seconds?seconds+" seconds to accept":"Offer expired"} animate={seconds>0&&!disabled}/>
     {offer.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(offer.pickupAt)}</Text>}
     <RouteSummary pickup={offer.pickup} dropoff={offer.dropoff}/>
+    {!!offer.discountMinor&&<Text style={styles.body}>{t('originalFare')} {fare(offer.originalFareMinor??offer.fareMinor)} · {t('discount')} {fare(offer.discountMinor)}</Text>}
     {!!offer.categoryName&&<Text style={styles.heading}>{offer.categoryName}</Text>}
     <View style={{padding:14,backgroundColor:"#e3f0ea",borderRadius:16}}><Text style={styles.muted}>Cash fare</Text><Text style={[styles.title,{fontSize:32}]}>{fare(offer.fareMinor)}</Text>{!!offer.mapDetails?.stops?.length&&<Text style={styles.body}>{offer.mapDetails.stops.length} intermediate stops</Text>}</View>
     <Button icon="check" label={t('accept')} disabled={disabled || !seconds} onPress={() => respond('accept')} />
@@ -112,6 +113,7 @@ function Driver() {
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
       {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
       <PickupWait trip={trip} disabled={busy||stale} onNoShow={()=>Alert.alert(t('noShow'),t('confirmNoShow'),[{text:t('keepWaiting'),style:'cancel'},{text:t('confirmNoShow'),onPress:()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/no-show',{})))}])}/>
+      {!!trip.discountMinor&&<Text style={styles.body}>{t('originalFare')} {fare(trip.originalFareMinor??trip.fareMinor)} · {t('discount')} {fare(trip.discountMinor)}</Text>}
       {!!trip.waitingMinor&&<Text style={styles.body}>{t('waitIncluded')} · {fare(trip.waitingMinor)}</Text>}
       {!!trip.cancellationMinor&&<Text style={styles.body}>{t('cancellationFee')} · {fare(trip.cancellationMinor)} · {t('uncollected')}</Text>}
 

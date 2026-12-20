@@ -102,7 +102,7 @@ export function HistoryList() {
   </>;
 }
 
-type Finance={balance:{commissionMinor:number;netMinor:number;settledMinor:number;adjustedMinor:number;balanceMinor:number};entries:{id:string;kind:string;amountMinor:number;reference:string;createdAt:string}[]};
+type Finance={balance:{commissionMinor:number;discountMinor:number;paidMinor:number;netMinor:number;settledMinor:number;adjustedMinor:number;balanceMinor:number};entries:{id:string;kind:string;amountMinor:number;reference:string;createdAt:string}[]};
 type Totals = { today: number; week: number; total: number; rides: number; average: number | null; ratings: number };
 export function Earnings({standalone=false}:{standalone?:boolean}={}) {
   const {t}=useLanguage();
@@ -132,13 +132,15 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
         <Text style={styles.heading}>{data.average == null ? 'No ratings yet' : '★ ' + data.average.toFixed(2) + '/5 · ' + data.ratings + ' ratings'}</Text>
         {finance ? <>
           <Text style={styles.heading}>{t('commissionBalance')}</Text>
+          <Text style={styles.body}>{t('platformCredit')} · {fare(finance.balance.discountMinor)}</Text>
+          <Text style={styles.body}>Platform paid · {fare(finance.balance.paidMinor)}</Text>
           <Text style={styles.body}>Commission · {fare(finance.balance.commissionMinor)}</Text>
           <Text style={styles.body}>Net earnings · {fare(finance.balance.netMinor)}</Text>
           <Text style={styles.body}>Settled · {fare(finance.balance.settledMinor)}</Text>
           <Text style={styles.body}>Adjustments · {fare(finance.balance.adjustedMinor)}</Text>
-          <Text style={styles.heading}>Outstanding · {fare(finance.balance.balanceMinor)}</Text>
+          <Text style={styles.heading}>{finance.balance.balanceMinor<0?t('platformOwes'):'Outstanding'} · {fare(Math.abs(finance.balance.balanceMinor))}</Text>
           <Text style={styles.heading}>{t('settlementHistory')}</Text>
-          {finance.entries.map(e=><View key={e.id}><Text style={styles.body}>{e.kind==='settlement'?'Settlement':'Adjustment'} · {fare(e.amountMinor)}</Text><Text style={styles.muted}>{e.reference} · {new Date(e.createdAt).toLocaleDateString()}</Text><Text selectable style={styles.muted}>Receipt {e.id}</Text></View>)}
+          {finance.entries.map(e=><View key={e.id}><Text style={styles.body}>{e.kind==='settlement'?'Settlement':e.kind==='payout'?'Platform payout':'Adjustment'} · {fare(e.amountMinor)}</Text><Text style={styles.muted}>{e.reference} · {new Date(e.createdAt).toLocaleDateString()}</Text><Text selectable style={styles.muted}>Receipt {e.id}</Text></View>)}
         </> : <Text style={styles.muted}>Commission details unavailable. Reopen earnings to refresh.</Text>}
         <Text style={styles.muted}>Gross cash fares use Sri Lanka time.</Text>
       </> : <Text style={styles.muted}>{failed ? 'Reopen earnings to retry.' : 'Loading earnings…'}</Text>}

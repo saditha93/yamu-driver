@@ -48,6 +48,7 @@ export function CashReceipt({ trip }: { trip: Trip }) {
   const {t}=useLanguage();
   if (!trip.cashRecordedAt) return <Text style={styles.error}>{t('noReceipt')}</Text>;
   return <View style={receiptStyles.panel}>
+    {!!trip.discountMinor&&<Text style={styles.body}>{t('originalFare')} {fare(trip.originalFareMinor??trip.fareMinor)} · {t('discount')} {fare(trip.discountMinor)}</Text>}
     <View style={{flexDirection:"row",gap:10,alignItems:"center"}}><Icon name="check" size={28}/><Text style={[styles.heading,{flex:1}]}>{t('cashReceived')} · {fare(trip.fareMinor)}</Text></View>
     <Text style={styles.body}>{receiptTime.format(new Date(trip.cashRecordedAt))}</Text>
     <Text selectable style={styles.muted}>{t('receipt')} #{trip.id.slice(0, 12).toUpperCase()}</Text>

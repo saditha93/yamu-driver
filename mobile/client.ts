@@ -72,6 +72,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
 
 type Pin = { latitude: number; longitude: number };
 export type Trip = {
+  originalFareMinor?:number;discountMinor?:number;promotionCode?:string;
   guestName?: string;
   arrivedAt?:string;
   serverTime?:string;
