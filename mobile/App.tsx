@@ -4,7 +4,6 @@ import {TripSharing} from './TripSharing';
 import {TrafficEta} from './TrafficEta';
 import {DriverMap} from './DriverMap';
 import {setupOfferChannel} from './RideAlerts';
-import { RideHistory, Earnings } from './History';
 import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
 import { useEffect, useCallback, useRef, useState } from 'react';
@@ -103,7 +102,6 @@ function Driver() {
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
-      {!['completed','cancelled'].includes(trip.status)&&<DriverMap trip={trip}/>}
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
@@ -129,12 +127,13 @@ function Driver() {
       </>}
       {trip.status==='in_progress' && (trip.completedStops??0)<(trip.mapDetails?.stops?.length??0) && <Button icon="check" label={'Complete stop '+((trip.completedStops??0)+1)} disabled={busy||stale} onPress={()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/stop-complete',{version:trip.version})))}/>}
       {trip.status === 'in_progress' && (trip.completedStops??0)>=(trip.mapDetails?.stops?.length??0) && <Button icon="receipt" label="Cash received · Finish ride" disabled={busy || stale} onPress={()=>Alert.alert('Finish ride?', 'Confirm cash received: '+fare(trip.fareMinor),[{text:'Back',style:'cancel'},{text:'Confirm cash',onPress:()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/complete',{})))}])} />}
+      {!['completed','cancelled'].includes(trip.status)&&<DriverMap trip={trip}/>}
       <Safety tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
       {['assigned','arrived','in_progress'].includes(trip.status)&&<TripSharing key={'share:'+trip.id} id={trip.id}/>}
       <LocationSharing tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
       {['completed','cancelled'].includes(trip.status) && <Button icon="home" label="Back to offers" onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
     </View> : <>
-      {!check ? <Text style={styles.muted}>Checking verification…</Text> :
+      {!check ? <Text style={styles.muted}>Checking verification…</Text> : check.status!=='approved'&&
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
       {!offers.length&&<><LocationSharing/><DriverMap/></>}
@@ -151,8 +150,9 @@ function Driver() {
       {!!offers.length&&<LocationSharing/>}
       </>}
       <Safety/>
-      <Earnings />
-      <RideHistory />
+      {check?.status==='approved'&&<Verification key={check.revision??'new'} check={check} submitted={next=>{generation.current++;setCheck(next);}}/>}
+
+
     </>}
   </>;
 }

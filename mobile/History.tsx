@@ -68,7 +68,7 @@ export function RideHistory() {
   </>;
 }
 
-function HistoryList() {
+export function HistoryList() {
   const [items, setItems] = useState<Entry[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [query, setQuery] = useState({ cursor: '' });
@@ -98,7 +98,7 @@ function HistoryList() {
 }
 
 type Totals = { today: number; week: number; total: number; rides: number; average: number | null; ratings: number };
-export function Earnings() {
+export function Earnings({standalone=false}:{standalone?:boolean}={}) {
   const [data, setData] = useState<Totals>();
   const [open, setOpen] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -113,7 +113,7 @@ export function Earnings() {
     return () => controller.abort();
   }, [open]);
   return <>
-    <Tile icon="wallet" title={open?'Earnings overview':'Earnings & ratings'} subtitle="Cash fares and driver performance" onPress={()=>setOpen(v=>!v)}/>
+    {!standalone&&<Tile icon="wallet" title={open?'Earnings overview':'Earnings & ratings'} subtitle="Cash fares and driver performance" onPress={()=>setOpen(v=>!v)}/>}
     {open && <View style={styles.card}>
       {data ? <>
         <Text style={styles.muted}>Today · Cash collected</Text>
