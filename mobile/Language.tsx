@@ -4,6 +4,25 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ usePasskey:['Sign in with passkey','Passkey සමඟ පිවිසෙන්න','கடவுச்சாவியுடன் உள்நுழைக'],
+ addPasskey:['Add a passkey','Passkey එකක් එක් කරන්න','கடவுச்சாவியைச் சேர்'],
+ passkeyAdded:['Passkey added.','Passkey එක් කරන ලදී.','கடவுச்சாவி சேர்க்கப்பட்டது.'],
+ passkeyError:['Passkey unavailable. Try again or use another sign-in method.','Passkey ලබාගත නොහැක. වෙනත් ක්‍රමයක් උත්සාහ කරන්න.','கடவுச்சாவி கிடைக்கவில்லை. வேறு முறையை முயற்சிக்கவும்.'],
+ changeMobile:['Change mobile number','ජංගම අංකය වෙනස් කරන්න','கைபேசி எண்ணை மாற்று'],
+ mobileUpdated:['Mobile number updated.','ජංගම අංකය යාවත්කාලීන කරන ලදී.','கைபேசி எண் புதுப்பிக்கப்பட்டது.'],
+ phoneSignIn:['Phone sign-in','දුරකථනයෙන් පිවිසෙන්න','தொலைபேசியில் உள்நுழைக'],
+ phoneRegister:['Register','ලියාපදිංචි වන්න','பதிவு செய்க'],
+ phoneNumber:['Mobile number','ජංගම දුරකථන අංකය','கைபேசி எண்'],
+ registrationName:['Full name','සම්පූර්ණ නම','முழுப் பெயர்'],
+ phoneCode:['Six-digit code','ඉලක්කම් හයක කේතය','ஆறு இலக்கக் குறியீடு'],
+ phoneVerify:['Verify code','කේතය තහවුරු කරන්න','குறியீட்டைச் சரிபார்'],
+ phoneSend:['Send code','කේතය යවන්න','குறியீட்டை அனுப்பு'],
+ phoneResend:['Resend code','කේතය නැවත යවන්න','குறியீட்டை மீண்டும் அனுப்பு'],
+ phoneEdit:['Change number','අංකය වෙනස් කරන්න','எண்ணை மாற்று'],
+ phoneCodeError:['Check the code or request a new one.','කේතය පරීක්ෂා කරන්න හෝ අලුත් එකක් ඉල්ලන්න.','குறியீட்டைச் சரிபார்க்கவும் அல்லது புதியதைக் கோரவும்.'],
+ phoneDeliveryError:['Could not send a code. Try another method or sign in by email.','කේතය යැවිය නොහැකි විය. වෙනත් ක්‍රමයක් උත්සාහ කරන්න.','குறியீட்டை அனுப்ப முடியவில்லை. வேறு முறையை முயற்சிக்கவும்.'],
+ registrationError:['Could not register. Sign in again or contact support.','ලියාපදිංචි විය නොහැකි විය. නැවත පිවිසෙන්න.','பதிவு செய்ய முடியவில்லை. மீண்டும் உள்நுழைக.'],
+
  chatNear:['I am 2 mins away','මම විනාඩි 2කින් එනවා','நான் 2 நிமிடங்களில் வருகிறேன்'],
  chatArrived:['Arrived at main gate','ප්‍රධාන ගේට්ටුවට ආවා','பிரதான வாயிலுக்கு வந்துவிட்டேன்'],
  chatTraffic:['Traffic ahead, 3 mins','ඉදිරියේ තදබදය, විනාඩි 3ක්','முன்னால் போக்குவரத்து, 3 நிமிடங்கள்'],

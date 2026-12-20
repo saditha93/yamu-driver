@@ -1,3 +1,5 @@
+import {enrollPasskey,supportsPasskeys} from './passkeys';
+import {PhoneAccess} from './PhoneAccess';
 import { Verification,type Check } from './Verification';
 import {languages,useLanguage,type Message} from './Language';
 import {HistoryList,Earnings} from './History';
@@ -104,11 +106,15 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     {languageError&&<Text accessibilityRole="alert" style={styles.error}>{t('saveError')}</Text>}
   </View>;
 
-  const { access, error, busy, signIn, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
+  const { access, error, busy, signIn, signInWithPasskey, verifyPhone, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
+  const [authMode,setAuthMode]=useState<'email'|'phone'|'register'>('email');
   const [tourStep,setTourStep]=useState<number>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [passkeyBusy,setPasskeyBusy]=useState(false);
+  const [passkeyMessage,setPasskeyMessage]=useState<Message>();
+  const [changeMobile,setChangeMobile]=useState(false);
   const [account, setAccount] = useState(false);
   const [section,setSection]=useState<'earnings'|'docs'>();
   const scroll=useRef<ScrollView>(null);
@@ -123,6 +129,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   },[section,account]);
   useEffect(()=>{if(access!=='ready')setSection(undefined);},[access]);
   useEffect(()=>{if(access!=='ready')setAccount(false);},[access]);
+  useEffect(()=>{if(!account)setChangeMobile(false);},[account]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') setShowPassword(false);
@@ -136,6 +143,13 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
       setShowPassword(false);
     }
   }, [access]);
+  async function addPasskey(){
+    if(passkeyBusy)return;
+    setPasskeyBusy(true);setPasskeyMessage(undefined);
+    try{setPasskeyMessage(await enrollPasskey()?'passkeyAdded':'passkeyError');}
+    catch{setPasskeyMessage('passkeyError');}
+    finally{setPasskeyBusy(false);}
+  }
   async function submit() {
     setShowPassword(false);
     await signIn(email, password);
@@ -153,8 +167,11 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
             </Pressable>
             <View style={styles.authBrand}><BrandEmblem size={26}/><Text style={styles.authBrandText}>{role==='driver'?'Yamu Driver':'Yamu'}</Text></View>
           </View>
-          {tourStep===undefined&&<View style={styles.authSegment}>
-            <Text style={styles.authSegmentLabel}>{t('signIn')}</Text>
+          {tourStep===undefined&&<View style={[styles.authSegment,{flexDirection:'row',flexWrap:'wrap',gap:4}]} accessibilityRole="tablist">
+            {(['phone','register','email'] as const).map(mode=><Pressable key={mode} accessibilityRole="tab" accessibilityState={{selected:mode===authMode}}
+              disabled={busy} onPress={()=>setAuthMode(mode)} style={{flexGrow:1}}>
+              <Text style={[styles.authSegmentLabel,mode!==authMode&&{backgroundColor:'transparent',color:'white'}]}>{t(mode==='phone'?'phoneSignIn':mode==='register'?'phoneRegister':'email')}</Text>
+            </Pressable>)}
           </View>}
         </View>
       : <View style={styles.header}><BrandEmblem/><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>}
@@ -196,12 +213,16 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         {label && <Button secondary disabled={busy} label={enabled ? 'Turn off biometric unlock' : 'Enable ' + label}
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}
-        <Button secondary disabled={busy} label={t('signOut')} onPress={() => {setAccount(false);void signOut();}} /></View></Reveal>}
+        {supportsPasskeys()&&<Button secondary icon="shield" disabled={busy||passkeyBusy} label={t('addPasskey')} onPress={()=>void addPasskey()}/>}
+        {passkeyMessage&&<Text accessibilityLiveRegion="polite" style={styles.body}>{t(passkeyMessage)}</Text>}
+        <Button secondary icon="phone" disabled={busy||passkeyBusy} label={t(changeMobile?'back':'changeMobile')} onPress={()=>setChangeMobile(value=>!value)}/>
+        {changeMobile&&<PhoneAccess changeNumber register={false} busy={busy} error=""/>}
+        <Button secondary disabled={busy} label={t('signOut')} onPress={() => {setAccount(false);setPasskeyMessage(undefined);void signOut();}} /></View></Reveal>}
         {section&&<Reveal key={section} duration={220}>
           <Text accessibilityRole="header" style={styles.title}>{t(section)}</Text>
           {section==='docs'?<DocumentsTab/>:<><Earnings standalone/><HistoryList/></>}
         </Reveal>}
-      </> : <>
+      </> : authMode!=='email' ? <><PhoneAccess key={authMode} register={authMode==='register'} error={error} busy={busy} verify={verifyPhone}/>{languagePicker}</> : <>
         <Reveal duration={230}><View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>{t('signIn')}</Text>
           <Text style={styles.body}>{t('email')}</Text>
@@ -225,6 +246,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           <Button icon="lock" label={t(busy?'signingIn':'continue')} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
         </View></Reveal>
+        {supportsPasskeys()&&<Button secondary icon="shield" disabled={busy} label={t('usePasskey')} onPress={()=>void signInWithPasskey()}/>}
         {languagePicker}
       </>}
     </ScrollView>
