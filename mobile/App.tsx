@@ -1,3 +1,4 @@
+import {PickupWait} from './PickupWait';
 import {Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
@@ -107,6 +108,10 @@ function Driver() {
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
       {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
+      <PickupWait trip={trip} disabled={busy||stale} onNoShow={()=>Alert.alert('Passenger no-show?','Confirm the passenger has not arrived.',[{text:'Keep waiting',style:'cancel'},{text:'Confirm no-show',onPress:()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/no-show',{})))}])}/>
+      {!!trip.waitingMinor&&<Text style={styles.body}>Waiting charge included · {fare(trip.waitingMinor)}</Text>}
+      {!!trip.cancellationMinor&&<Text style={styles.body}>Cancellation fee assessed · {fare(trip.cancellationMinor)} · Uncollected</Text>}
+
       {trip.guestName && <Text style={styles.body}>Guest passenger · {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
 
