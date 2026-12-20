@@ -4,6 +4,11 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ howItWorks:['How it works','ක්‍රියා කරන ආකාරය','எப்படிச் செயல்படுகிறது'],
+ next:['Next','ඊළඟ','அடுத்து'],
+ tourDocs:['Submit your driver and vehicle documents','රියදුරු සහ වාහන ලේඛන ඉදිරිපත් කරන්න','ஓட்டுநர் மற்றும் வாகன ஆவணங்களைச் சமர்ப்பிக்கவும்'],
+ tourOnline:['Go online to receive ride requests','ගමන් ඉල්ලීම් ලබා ගැනීමට සබැඳි වන්න','பயணக் கோரிக்கைகளைப் பெற இணையுங்கள்'],
+ tourEarnings:['Review trips and earnings','ගමන් සහ ඉපැයීම් බලන්න','பயணங்கள் மற்றும் வருமானத்தைப் பாருங்கள்'],
  promo:['Promo code','ප්‍රවර්ධන කේතය','விளம்பரக் குறியீடு'],
  originalFare:['Original fare','මුල් ගාස්තුව','அசல் கட்டணம்'],
  discount:['Discount','වට්ටම','தள்ளுபடி'],

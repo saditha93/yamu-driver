@@ -1,6 +1,6 @@
 import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
-import {Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
+import {HeritageHero,Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
 import {TrafficEta} from './TrafficEta';
@@ -103,7 +103,9 @@ function Driver() {
     finally { pending.current = false; setBusy(false); }
   }
   return <>
-    <Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip ? t(trip.status) : check?.status === 'approved' ? t('drive') : t('verification')}</Text></Reveal>
+    {!trip && check?.status==='approved'
+      ? <HeritageHero icon="car" title={t('drive')}/>
+      : <Reveal key={trip?.status??'verification'}><Text accessibilityRole="header" style={styles.title}>{trip?t(trip.status):t('verification')}</Text></Reveal>}
 
     {stale && <Text accessibilityRole="alert" style={styles.error}>{t('stale')}</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
