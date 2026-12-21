@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from 'expo-image-picker';
+import * as SecureStore from 'expo-secure-store';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import {Icon,Reveal,type IconName} from './Design';
 import {palette} from './HeritageAssets';
 import { Button, styles } from './Shell';
-import { request } from './client';
+import { auth, request } from './client';
 
 const labels = {
   fullName: 'Full name on licence', plate: 'Registration number', vehicle: 'Vehicle make and model',
@@ -33,6 +34,29 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
   const [photos, setPhotos] = useState<Partial<Record<Kind, Photo>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [academyKey,setAcademyKey]=useState('');
+  const [academyDone,setAcademyDone]=useState(false);
+  const [academyError,setAcademyError]=useState(false);
+  useEffect(()=>{
+    if(check.status!=='pending'||!auth)return;
+    let active=true;
+    auth.auth.getSession().then(async ({data})=>{
+      const id=data.session?.user.id;
+      if(!id)return;
+      const key='yamu.safety-academy.v1.'+id;
+      const completed=await SecureStore.getItemAsync(key);
+      if(active){setAcademyKey(key);setAcademyDone(completed==='done');}
+    }).catch(()=>{if(active)setAcademyError(true);});
+    return()=>{active=false;};
+  },[check.status]);
+
+  async function completeAcademy(){
+    setAcademyError(false);
+    try{
+      await SecureStore.setItemAsync(academyKey,'done');
+      setAcademyDone(true);
+    }catch{setAcademyError(true);}
+  }
   const editable = ['missing', 'rejected', 'expired'].includes(check.status);
   useEffect(()=>{
     if(!editable&&!check.categoryCode)return;
@@ -126,6 +150,13 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
         <Text style={[styles.body,{flex:1}]}>{label}</Text>
       </View>)}
     </View></Reveal>}
+    {check.status==='pending'&&<View style={[styles.card,{backgroundColor:palette['bg-surface-2']}]}>
+      <Text style={styles.heading}>Partner Safety Academy</Text>
+      <Text style={styles.body}>Ask for the rider’s four-digit pickup PIN before you start the trip.</Text>
+      {academyDone?<Text accessibilityLiveRegion="polite" style={styles.body}>Module completed</Text>:
+        <Button secondary icon="shield" label="I understand" disabled={!academyKey} onPress={()=>void completeAcademy()}/>}
+      {academyError&&<Text accessibilityRole="alert" style={styles.error}>Could not save progress on this device. Try again.</Text>}
+    </View>}
     {editable && <>
       <View style={{flexDirection:'row',gap:5}} accessible accessibilityLabel={`Step ${step+1} of ${steps.length}`}>
         {steps.map((title,index)=><View key={title} style={{height:5,flex:1,borderRadius:9,backgroundColor:index<=step?palette['brand-accent']:palette['bg-surface-3']}}/>)}
