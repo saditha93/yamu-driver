@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Image, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import {Icon,Reveal} from './Design';
+import {Icon,Reveal,type IconName} from './Design';
 import {palette} from './HeritageAssets';
 import { Button, styles } from './Shell';
 import { request } from './client';
@@ -14,7 +14,10 @@ const labels = {
 const documents = { licence: 'Driving licence', registration: 'Vehicle registration', insurance: 'Insurance certificate' };
 type Field = keyof typeof labels;
 type Kind = keyof typeof documents;
-type Photo = { uri: string; base64: string };
+type Photo = { uri: string; base64: string; extractedText?: string };
+type Category = { code: string; name: string; seats: number };
+const categoryIcons: Record<string,IconName> = { tuk:'tuk', van:'van', xl:'van' };
+const steps = ['Vehicle class','Scan documents','Driver details','Review application'];
 export type Check = Partial<Record<Field, string>> & {
   status: 'missing' | 'pending' | 'rejected' | 'approved' | 'expired' | 'suspended';
   revision?: string; reason?: string;categoryCode?:string;
@@ -22,11 +25,25 @@ export type Check = Partial<Record<Field, string>> & {
 
 export function Verification({ check, submitted }: { check: Check; submitted: (next: Check) => void }) {
   const [step,setStep]=useState(0);
-  const steps=['Driver details','Documents','Review application'];
+  const [category,setCategory]=useState(check.categoryCode??'');
+  const [categories,setCategories]=useState<Category[]>([]);
+  const [categoryError,setCategoryError]=useState(false);
+  const [categoryAttempt,setCategoryAttempt]=useState(0);
   const [details, setDetails] = useState(() => Object.fromEntries(Object.keys(labels).map(k => [k, check[k as Field] ?? ''])));
   const [photos, setPhotos] = useState<Partial<Record<Kind, Photo>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const editable = ['missing', 'rejected', 'expired'].includes(check.status);
+  useEffect(()=>{
+    if(!editable&&!check.categoryCode)return;
+    const controller=new AbortController();
+    setCategoryError(false);
+    request<Category[]>('categories',undefined,controller.signal)
+      .then(setCategories)
+      .catch(()=>{if(!controller.signal.aborted)setCategoryError(true);});
+    return()=>controller.abort();
+  },[editable,check.categoryCode,categoryAttempt]);
+
   async function choose(kind: Kind, camera=false) {
     setBusy(true);
     setError('');
@@ -45,7 +62,23 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
         setError('Choose a clear, tightly cropped photo with both sides at least 240 pixels.');
         return;
       }
-      setPhotos(prev => ({ ...prev, [kind]: { uri: photo.uri, base64: photo.base64 } }));
+      let extractedText: string | undefined;
+      if (kind !== 'insurance') {
+        try {
+          const { recognizeText } = await import('expo-ocr-kit');
+          extractedText = (await recognizeText(photo.uri)).text.trim().slice(0, 1200);
+          const suggestedName = kind==='licence' ? extractedText.match(/^\s*(?:full name|name)\s*[:.]\s*([^\r\n]+)$/im)?.[1]?.trim() : undefined;
+          const suggestedPlate = kind==='registration' ? extractedText.match(/^\s*(?:registration (?:number|no\.?)|plate number)\s*:\s*([A-Z0-9 -]{4,18})$/im)?.[1]?.trim() : undefined;
+          setDetails(current=>({
+            ...current,
+            fullName:current.fullName || suggestedName?.slice(0,80) || '',
+            plate:current.plate || suggestedPlate || '',
+          }));
+        } catch {
+          setError('Could not read text from this photo. You can enter the details manually.');
+        }
+      }
+      setPhotos(prev => ({ ...prev, [kind]: { uri: photo.uri, base64: photo.base64, extractedText } }));
     } catch { setError('Could not read that image. Choose another photo.'); }
     finally { setBusy(false); }
   }
@@ -58,12 +91,12 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
     setError('');
     try {
       submitted(await request<Check>('drivers/me/verification', {
-        ...details, licence: photos.licence.base64, registration: photos.registration.base64, insurance: photos.insurance.base64,
+        ...details, categoryCode:category, licence: photos.licence.base64, registration: photos.registration.base64, insurance: photos.insurance.base64,
       }));
     } catch (e) { setError(e instanceof Error ? e.message : 'Try submitting again.'); }
     finally { setBusy(false); }
   }
-  const editable = ['missing', 'rejected', 'expired'].includes(check.status);
+  const selectedCategory=categories.find(item=>item.code===category);
   const approved=check.status==='approved';
   const reviewLabel={
     missing:'Dispatch review', pending:'Documents under review', approved:'Dispatch approved',
@@ -79,7 +112,7 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
       missing: 'Verify your driver account', rejected: 'Corrections needed', expired: 'Renew your documents',
       suspended: 'Approval suspended', pending: 'Under review', approved: 'Verified',
     }[check.status]}</Text>
-    {!!check.categoryCode&&<Text style={styles.muted}>Vehicle category · {check.categoryCode}</Text>}
+    {!editable&&!!selectedCategory&&<Text style={styles.muted}>{selectedCategory.name}</Text>}
     {!!check.plate && <Text style={styles.body}>{check.colour} {check.vehicle} · {check.plate}</Text>}
     {!!check.reason && <Text style={styles.body}>Reviewer note · {check.reason}</Text>}
     {check.status === 'pending' && <Text style={styles.muted}>Your documents are with dispatch. Offers will appear here once approved.</Text>}
@@ -99,8 +132,8 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
       </View>
       <Reveal key={step} duration={230}>
       <Text accessibilityRole="header" style={styles.heading}>{steps[step]}</Text>
-      {step===0&&<Text style={styles.muted}>Use the details on your licence and vehicle documents.</Text>}
-      {step===0&&(Object.keys(labels) as Field[]).map(field => {
+      {step===2&&<Text style={styles.muted}>Check these details against the original documents before continuing.</Text>}
+      {step===2&&(Object.keys(labels) as Field[]).map(field => {
         const date = field.endsWith('Until');
         return <View key={field}>
           <Text style={styles.body}>{labels[field]}</Text>
@@ -110,19 +143,34 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
             onChangeText={value => setDetails(prev => ({ ...prev, [field]: value }))} />
         </View>;
       })}
+      {step===0&&<>
+        {categoryError?<Button secondary label="Retry vehicle classes" onPress={()=>setCategoryAttempt(value=>value+1)}/>:categories.length===0?
+          <Text style={styles.muted}>Checking available vehicle classes…</Text>:
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
+            {categories.map(item=><Pressable key={item.code} accessibilityRole="radio" accessibilityState={{checked:category===item.code}}
+              onPress={()=>setCategory(item.code)} style={{minWidth:132,padding:12,gap:7,borderRadius:12,borderWidth:1,
+              borderColor:category===item.code?palette['brand-accent']:palette.border,backgroundColor:palette['bg-surface-2']}}>
+              <Icon name={categoryIcons[item.code]??'car'} size={22}/>
+              <Text style={styles.body}>{item.name}</Text>
+              <Text style={styles.muted}>{item.seats} seats</Text>
+            </Pressable>)}
+          </ScrollView>}
+      </>}
       {step===1&&(Object.keys(documents) as Kind[]).map(kind => <View key={kind}>
         {photos[kind] && <Image resizeMode="contain" source={{ uri: photos[kind].uri }} style={{ height: 110 }} />}
         <Text style={styles.body}>{documents[kind]}</Text>
+        {photos[kind]?.extractedText!==undefined&&<Text style={styles.muted}>{photos[kind]?.extractedText?'Text captured. Check the suggested details on the next screen.':'No text found. You can enter the details manually.'}</Text>}
         <Button secondary icon="fileCheck" disabled={busy} label={photos[kind]?'Replace photo':'Choose photo'} onPress={()=>void choose(kind)}/>
         <Button secondary disabled={busy} label="Take photo" onPress={()=>void choose(kind,true)}/>
       </View>)}
-      {step===2&&<>
+      {step===3&&<>
         <Text style={styles.body}>{details.fullName} · {details.vehicle} · {details.plate}</Text>
+        {!!selectedCategory&&<Text style={styles.muted}>{selectedCategory.name}</Text>}
         {(Object.keys(documents) as Kind[]).map(kind=><View key={kind} style={{flexDirection:'row',alignItems:'center',gap:8}}><Icon name="check" size={18}/><Text style={styles.body}>{documents[kind]}</Text></View>)}
         <Text style={styles.muted}>Dispatch reviews your application before you can take rides.</Text>
       </>}
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {step<2?<Button icon="arrow" label="Continue" disabled={busy||(step===0?Object.values(details).some(value=>!value.trim()):Object.keys(photos).length!==3)}
+      {step<3?<Button icon="arrow" label="Continue" disabled={busy||(step===0?!selectedCategory:step===1?Object.keys(photos).length!==3:Object.values(details).some(value=>!value.trim()))}
         onPress={()=>{setError('');setStep(step+1);}}/>:
         <Button icon="check" label={busy?'Please wait…':'Submit for review'} disabled={busy} onPress={()=>void send()}/>}
       {step>0&&<Button secondary label="Back" disabled={busy} onPress={()=>{setError('');setStep(step-1);}}/>}
