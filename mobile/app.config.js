@@ -24,7 +24,7 @@ module.exports = {
   version: '0.1.0',
   plugins: [...(mapsKey ? [['react-native-maps',{androidGoogleMapsApiKey:mapsKey}]] : []),...(push ? [['expo-notifications',{defaultChannel:'rides',color:'#104b41',sounds:['./assets/yamu_offer.wav']}]] : []), 'expo-secure-store', ['expo-image-picker', {
     photosPermission: 'Choose driver and vehicle documents for review.',
-    microphonePermission: false, cameraPermission: false,
+    microphonePermission: false, cameraPermission: 'Allow Yamu Driver to photograph your verification documents.',
   }], ['expo-local-authentication', {
     faceIDPermission: 'Allow $(PRODUCT_NAME) to use Face ID to unlock your signed-in account.',
   }], ['expo-location', {
