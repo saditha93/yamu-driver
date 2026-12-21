@@ -83,7 +83,7 @@ export type Trip = {
   completedStops?: number;
   driverLocation?: Pin & {capturedAt:string};
   pickupAt?: string;
-  mapDetails?: { pickup: Pin; dropoff: Pin; stops?:Pin[] };
+  mapDetails?: {encodedPolyline?:string;  pickup: Pin; dropoff: Pin; stops?:Pin[] };
   id: string; pickup: string; dropoff: string; fareMinor: number; version: number; pickupPin?: string; cashRecordedAt: string | null;
   status: 'requested' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled';
 };

@@ -24,7 +24,7 @@ export type Check = Partial<Record<Field, string>> & {
   revision?: string; reason?: string;categoryCode?:string;
 };
 
-export function Verification({ check, submitted }: { check: Check; submitted: (next: Check) => void }) {
+export function Verification({ check, submitted, showDocuments=false }: { check: Check; submitted: (next: Check) => void; showDocuments?:boolean }) {
   const [step,setStep]=useState(0);
   const [category,setCategory]=useState(check.categoryCode??'');
   const [categories,setCategories]=useState<Category[]>([]);
@@ -132,15 +132,33 @@ export function Verification({ check, submitted }: { check: Check; submitted: (n
     {label:'Ready to go online',complete:approved},
   ];
   return <View style={styles.card}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:16,backgroundColor:approved?'#E4F3EB':palette['bg-surface-2']}}>
+      <View style={{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:approved?palette['brand-primary']:palette['brand-accent-soft']}}><Icon name={approved?'shield':'fileCheck'} color={approved?'white':palette['brand-primary']} size={25}/></View>
+      <View style={{flex:1,gap:3}}>
     <Text style={styles.heading}>{{
       missing: 'Verify your driver account', rejected: 'Corrections needed', expired: 'Renew your documents',
       suspended: 'Approval suspended', pending: 'Under review', approved: 'Verified',
     }[check.status]}</Text>
     {!editable&&!!selectedCategory&&<Text style={styles.muted}>{selectedCategory.name}</Text>}
     {!!check.plate && <Text style={styles.body}>{check.colour} {check.vehicle} · {check.plate}</Text>}
+      </View>
+    </View>
     {!!check.reason && <Text style={styles.body}>Reviewer note · {check.reason}</Text>}
     {check.status === 'pending' && <Text style={styles.muted}>Your documents are with dispatch. Offers will appear here once approved.</Text>}
     {check.status === 'suspended' && <Text style={styles.muted}>Contact dispatch to reopen your review.</Text>}
+    {showDocuments&&!editable&&<View style={{gap:8}}>
+      <Text accessibilityRole="header" style={styles.heading}>Documents</Text>
+      {(Object.keys(documents) as Kind[]).map(kind=><View key={kind} style={{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:14}}>
+        <View style={{width:40,height:40,borderRadius:12,backgroundColor:palette['bg-surface-2'],alignItems:'center',justifyContent:'center'}}><Icon name="fileCheck" size={22}/></View>
+        <View style={{flex:1}}>
+          <Text style={styles.body}>{documents[kind]}</Text>
+          <Text style={styles.muted}>{kind==='licence'?check.licenceUntil:kind==='insurance'?check.insuranceUntil:check.plate}</Text>
+        </View>
+        <View style={{flexDirection:'row',alignItems:'center',gap:4,padding:6,borderRadius:10,backgroundColor:palette['bg-surface-2']}}>
+          <Icon name="check" size={14}/><Text style={[styles.muted,{fontSize:11}]}>{approved?'Approved':'Submitted'}</Text>
+        </View>
+      </View>)}
+    </View>}
     {check.status!=='missing'&&<Reveal duration={230}><View style={{gap:8}}>
       {milestones.map(({label,complete},index)=><View key={index} accessible accessibilityLabel={complete?`${label}, complete`:label}
         style={{flexDirection:'row',alignItems:'center',gap:10,padding:10,borderRadius:12,backgroundColor:palette['bg-surface-2']}}>

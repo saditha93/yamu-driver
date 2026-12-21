@@ -1,7 +1,7 @@
 import {useCallback,useState} from 'react';
 import {View,Text} from 'react-native';
 import * as Location from 'expo-location';
-import {GoogleMap,googleMapsEnabled} from './GoogleMap';
+import {GoogleMap,googleMapsEnabled,decodeRoute} from './GoogleMap';
 import {useForegroundRefresh,styles} from './Shell';
 import type {Trip} from './client';
 import {Icon} from './Design';
@@ -15,5 +15,5 @@ export function DriverMap({trip}:{trip?:Trip}){
   useForegroundRefresh(refresh);
   const driver=trip?.driverLocation??point,details=trip?.mapDetails,center=details?.pickup??driver;
   if(!googleMapsEnabled||!center)return <View style={{borderRadius:18,backgroundColor:'#e5f0eb',padding:18,flexDirection:'row',alignItems:'center',gap:12}}><Icon name="location" size={35}/><Text style={[styles.body,{flex:1}]}>Your map appears when a location is available. Go online to enable GPS.</Text></View>;
-  return <GoogleMap center={center} driver={driver} pickup={details?.pickup} dropoff={details?.dropoff} stops={details?.stops?.slice(trip?.completedStops??0)} fit={!!details} follow={!details}/>;
+  return <GoogleMap center={center} driver={driver} pickup={details?.pickup} dropoff={details?.dropoff} stops={details?.stops?.slice(trip?.completedStops??0)} route={decodeRoute(details?.encodedPolyline)} fit={!!details} follow={!details}/>;
 }
