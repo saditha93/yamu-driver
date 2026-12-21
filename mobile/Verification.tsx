@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import {Icon,Reveal,type IconName} from './Design';
 import {palette} from './HeritageAssets';
-import { Button, styles } from './Shell';
+import { Button, styles } from './Ui';
 import { auth, request } from './client';
 
 const labels = {

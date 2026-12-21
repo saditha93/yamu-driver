@@ -2,7 +2,8 @@ import {categoryAccents,palette,vehicleSprites} from './HeritageAssets';
 import {SvgXml} from 'react-native-svg';
 import {MapLoading,useMotion} from './Design';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import {useLanguage} from './Language';
+import { Platform, View, Pressable, Text } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
 
 export function decodeRoute(value?:string):LatLng[]|undefined{
@@ -74,12 +75,20 @@ export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,sto
 }) {
   const map=useRef<MapView>(null);
   const [loaded,setLoaded]=useState(false);
+  const {t}=useLanguage();
+  const [attempt,retry]=useState(0);
+  const [timedOut,setTimedOut]=useState(false);
+  useEffect(()=>{
+    if(loaded||!googleMapsEnabled)return;
+    const timer=setTimeout(()=>setTimedOut(true),12000);
+    return ()=>clearTimeout(timer);
+  },[loaded,attempt]);
   const motion=useMotion();
   const [phase,setPhase]=useState(0);
   const category=mapCategory(categoryCode);
   const accent=categoryAccents[category];
   const points=useMemo(()=>route?.length?route:[],[route]);
-  const signature=JSON.stringify(points);
+  const signature=useMemo(()=>JSON.stringify(points),[points]);
   const stablePoints=useMemo(()=>JSON.parse(signature) as LatLng[],[signature]);
   const dashes=useMemo(()=>routeDashes(stablePoints,phase),[stablePoints,phase]);
   useEffect(()=>{
@@ -98,7 +107,7 @@ export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,sto
   useEffect(()=>{fitRoute();},[fit,pickup?.latitude,pickup?.longitude,dropoff?.latitude,dropoff?.longitude,JSON.stringify(stops)]);
   if(!googleMapsEnabled) return null;
   return <View style={{height:305,borderRadius:16,overflow:'hidden'}}>
-    <MapView ref={map} provider={PROVIDER_GOOGLE} style={{flex:1}}
+    <MapView key={attempt} ref={map} provider={PROVIDER_GOOGLE} style={{flex:1}}
       initialRegion={{...center,latitudeDelta:0.04,longitudeDelta:0.04}}
       onMapReady={()=>{fitRoute();setLoaded(true);}} onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}
       mapType="standard" accessibilityLabel="Google Maps">
@@ -115,6 +124,10 @@ export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,sto
         <SvgXml xml={vehicleSprites[category]} width={48} height={36} accessible={false}/>
       </Marker>}
     </MapView>
-    {!loaded&&<MapLoading/>}
+    {!loaded&&(timedOut?
+      <Pressable accessibilityRole="button" onPress={()=>{setTimedOut(false);retry(n=>n+1);}}
+        style={{position:'absolute',inset:0,alignItems:'center',justifyContent:'center',padding:20,backgroundColor:palette['bg-surface-2']}}>
+        <Text style={{fontFamily:'PlusJakartaSans_700Bold',textAlign:'center',color:palette['brand-primary']}}>{t('reloadGoogleMap')}</Text>
+      </Pressable>:<MapLoading/>)}
   </View>;
 }

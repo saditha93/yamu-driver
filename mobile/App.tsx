@@ -4,7 +4,7 @@ import {PlusJakartaSans_400Regular,PlusJakartaSans_500Medium,PlusJakartaSans_700
 import {JetBrainsMono_700Bold} from '@expo-google-fonts/jetbrains-mono';
 import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
-import {Icon,Reveal,RouteSummary,Tile,StatusIllustration,locationLabel} from './Design';
+import {Icon,PulseHalo,Reveal,RouteSummary,Tile,StatusIllustration,locationLabel} from './Design';
 import {palette} from './HeritageAssets';
 import {Safety} from './Safety';
 import {TripChat} from './TripChat';
@@ -19,7 +19,8 @@ import Svg, {Circle} from 'react-native-svg';
 import { Alert, Linking, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
-import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
+import {Shell} from './Shell';
+import {Button,CashReceipt,styles,useForegroundRefresh} from './Ui';
 
 function pickupTime(iso: string) {
   return new Date(iso).toLocaleString('en-GB', {
@@ -68,7 +69,7 @@ function OfferCard({ offer, disabled, respond }: {
     {!!offer.mapDetails?.stops?.length&&<Text style={styles.body}>{offer.mapDetails.stops.length} intermediate stops</Text>}
     <View style={{flexDirection:'row',gap:8}}>
       <View style={{flex:2}}><Button icon="close" secondary label={t('decline')} disabled={disabled || !seconds} onPress={() => respond('decline')} /></View>
-      <View style={{flex:3}}><Button icon="check" label={t('accept')} disabled={disabled || !seconds} onPress={() => respond('accept')} /></View>
+      <View style={{flex:3}}><PulseHalo active={!disabled && seconds > 0} color={palette['brand-accent']} radius={18}><Button icon="check" label={t('accept')} disabled={disabled || !seconds} onPress={() => respond('accept')} /></PulseHalo></View>
     </View>
   </View></Reveal>;
 }
@@ -241,7 +242,6 @@ function Driver() {
         })} />)}
       </>}
       <Safety/>
-      {check?.status==='approved'&&<Verification key={check.revision??'new'} check={check} submitted={next=>{generation.current++;setCheck(next);}}/>}
 
 
     </>}

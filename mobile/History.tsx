@@ -4,7 +4,7 @@ import {RouteSummary,Tile,Reveal,HeritageBackdrop,Icon} from './Design';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { fare, request, type Trip } from './client';
-import { Button, CashReceipt, styles } from './Shell';
+import { Button, CashReceipt, styles } from './Ui';
 
 type Review = { stars: number; comment: string };
 type Issue = { category: string; status: string; reply: string | null };

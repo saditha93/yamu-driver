@@ -4,6 +4,17 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ areaOnly:['Service area · GPS unavailable','සේවා ප්‍රදේශය · GPS නැත','சேவைப் பகுதி · GPS கிடைக்கவில்லை'],
+ noPosition:['Location unavailable. Go online to enable GPS.','ස්ථානය නොමැත. GPS සඳහා සබැඳි වන්න.','இருப்பிடம் கிடைக்கவில்லை. GPS பெற இணையுங்கள்.'],
+ driverOnline:['Online','සබැඳියි','இணைப்பில்'],
+ driverOffline:['Offline','නොබැඳියි','இணைப்பில் இல்லை'],
+ checkAvailability:['Checking availability…','ලබා ගත හැකි බව පරීක්ෂා කරමින්…','கிடைக்கும் நிலையைச் சரிபார்க்கிறது…'],
+ sharedWithRider:['Location shared with rider.','ස්ථානය මගියා සමඟ බෙදා ඇත.','பயணியுடன் இருப்பிடம் பகிரப்பட்டது.'],
+ nearbySearch:['Looking for nearby rides','අවට ගමන් සොයමින්','அருகிலுள்ள பயணங்களைத் தேடுகிறது'],
+ resumeGPS:['Resume GPS sharing','GPS යළි බෙදාගන්න','GPS பகிர்வை மீண்டும் தொடங்கு'],
+ gpsNotice:['GPS is shared while online, including in the background. Go offline to stop.','සබැඳි විට පසුබිමේද GPS බෙදාගනී. නැවැත්වීමට සබැඳියෙන් ඉවත් වන්න.','இணைப்பில் இருக்கும்போது பின்னணியிலும் GPS பகிரப்படும். நிறுத்த இணைப்பிலிருந்து விலகுங்கள்.'],
+ trackingLost:['Connection lost. Availability expires if GPS updates stop.','සම්බන්ධතාව නැත. GPS නැවතුණොත් සබැඳිය අවසන් වේ.','இணைப்பு துண்டிக்கப்பட்டது. GPS புதுப்பிப்புகள் நின்றால் கிடைக்கும் நிலை முடியும்.'],
+ reloadGoogleMap:['Google Maps did not load. Tap to retry.','Google Maps පූරණය නොවීය. නැවත උත්සාහ කිරීමට තට්ටු කරන්න.','Google Maps ஏற்றப்படவில்லை. மீண்டும் முயலத் தட்டவும்.'],
  changeEmail:['Change email','විද්‍යුත් තැපෑල වෙනස් කරන්න','மின்னஞ்சலை மாற்று'],
  newEmail:['New email address','නව විද්‍යුත් තැපෑල','புதிய மின்னஞ்சல் முகவரி'],
  verifyCurrentEmail:['Verify your current email','වත්මන් විද්‍යුත් තැපෑල තහවුරු කරන්න','தற்போதைய மின்னஞ்சலைச் சரிபார்'],

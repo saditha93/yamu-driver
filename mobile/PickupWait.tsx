@@ -4,7 +4,7 @@ import {Text,View} from 'react-native';
 import {palette} from './HeritageAssets';
 import {Icon} from './Design';
 import {fare,type Trip} from './client';
-import {Button,styles} from './Shell';
+import {Button,styles} from './Ui';
 
 export function PickupWait({trip,disabled,onNoShow}:{trip:Trip;disabled:boolean;onNoShow?:()=>void}){
   const {t}=useLanguage();
