@@ -183,7 +183,7 @@ function Driver() {
       {trip.guestName && <Text style={styles.body}>{t('guest')} · {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
 
-      {trip.status === 'completed' ? <CashReceipt trip={trip} /> : trip.status!=='arrived'&&<Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?`Card (Stripe · ${trip.paymentStatus==='paid'?'Paid':'Pending'})`:t('cash')}</Text>}
+      {trip.status === 'completed' ? <CashReceipt trip={trip} /> : trip.status!=='arrived'&&<Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?`PayPal / Card · ${trip.paymentStatus==='paid'?'Paid':'Pending'}`:t('cash')}</Text>}
 
       {['assigned','in_progress'].includes(trip.status) && <Button icon="navigation" secondary label={trip.status==='assigned'?t('navigatePickup'):t('navigateStop')} onPress={() => {
         const stop = trip.status === 'assigned' ? 'pickup' : 'dropoff';
@@ -244,14 +244,14 @@ function Driver() {
         <View style={{flex:1,backgroundColor:'rgba(11,63,54,.48)',justifyContent:'flex-end'}}>
           <Reveal pop duration={320}><SafeAreaView accessibilityViewIsModal edges={['bottom']} style={{backgroundColor:palette['bg-surface'],borderTopLeftRadius:28,borderTopRightRadius:28,padding:18,gap:12}}>
             <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}>
-              <Text accessibilityRole="header" style={[styles.heading,{flex:1}]}>{trip.paymentMethod==='card'?'Confirm Stripe card ride':t('collectCash')}</Text>
+              <Text accessibilityRole="header" style={[styles.heading,{flex:1}]}>{trip.paymentMethod==='card'?'Confirm PayPal / Card ride':t('collectCash')}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={t('back')} disabled={busy} onPress={()=>setCashTripId(undefined)}
                 style={{width:44,height:44,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:palette['bg-surface-3']}}>
                 <Icon name="close"/>
               </Pressable>
             </View>
             <Text style={[styles.title,{textAlign:'center'}]}>{fare(trip.fareMinor)}</Text>
-            {trip.paymentMethod==='card'&&<Text style={[styles.muted,{textAlign:'center'}]}>{trip.paymentStatus==='paid'?'Settled online via Stripe — do not collect cash.':'Rider pays online via Stripe Checkout.'}</Text>}
+            {trip.paymentMethod==='card'&&<Text style={[styles.muted,{textAlign:'center'}]}>{trip.paymentStatus==='paid'?'Settled online via PayPal — do not collect cash.':'Rider pays online via PayPal / Card.'}</Text>}
             {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
             <Button icon={trip.paymentMethod==='card'?'check':'cash'} label={trip.paymentMethod==='card'?'Complete card ride':t('cashConfirm')} disabled={busy||stale} onPress={()=>void action(async()=>{
               apply(await request<Trip>('trips/'+trip.id+'/complete',{}));
