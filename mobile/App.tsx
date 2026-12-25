@@ -326,10 +326,12 @@ function Driver() {
         {todayEarnings&&(() => {
           const target = Math.max(1, platformCfg.dailyQuestTargetRides || 5);
           const bonus = platformCfg.dailyQuestBonusLkr ?? 0;
-          return <View style={{padding:12,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,gap:6}}>
-            <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}>
-              <Text style={[styles.body,{flex:1,fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Daily Quest · Complete {target} rides{bonus>0?` (+LKR ${bonus})`:''}</Text>
-              <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold'}]}>{Math.min(todayEarnings.rides,target)} / {target}</Text>
+          return <View style={{padding:12,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,gap:8,overflow:'hidden'}}>
+            <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10}}>
+              <Text style={[styles.body,{flex:1,minWidth:0,flexShrink:1,fontSize:13,lineHeight:18,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Daily Quest · {target} rides{bonus>0?` (+LKR ${bonus})`:''}</Text>
+              <View style={{flexShrink:0,paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:todayEarnings.rides>=target?'#D1FAE5':palette['brand-accent-soft']}}>
+                <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:todayEarnings.rides>=target?'#047857':'#92400E'}}>{Math.min(todayEarnings.rides,target)} / {target}</Text>
+              </View>
             </View>
             <View style={{height:7,borderRadius:99,backgroundColor:palette['bg-surface-3'],overflow:'hidden'}}>
               <View style={{width:`${Math.min(100,Math.round((todayEarnings.rides/target)*100))}%`,height:7,borderRadius:99,backgroundColor:todayEarnings.rides>=target?'#10B981':palette['brand-accent']}}/>
