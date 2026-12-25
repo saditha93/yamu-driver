@@ -4,6 +4,7 @@ import {launchCameraAsync,launchImageLibraryAsync,requestCameraPermissionsAsync}
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
 import {palette} from './HeritageAssets';
 import {EmailChange} from './EmailChange';
+import {SavedCards,type SavedCard} from './SavedCards';
 import {auth,request} from './client';
 import {useLanguage} from './Language';
 import {Button,styles} from './Ui';
@@ -16,6 +17,7 @@ export function MobileProfile(){
   const [phone,setPhone]=useState('');
   const [profilePhoto,setProfilePhoto]=useState<string|null>(null);
   const [vehiclePhoto,setVehiclePhoto]=useState<string|null>(null);
+  const [cards,setCards]=useState<SavedCard[]>([]);
   const [photoBusy,setPhotoBusy]=useState<'profile'|'vehicle'|null>(null);
   const [photoMessage,setPhotoMessage]=useState('');
   const [loading,setLoading]=useState(true);
@@ -33,14 +35,16 @@ export function MobileProfile(){
       request<{name:string}>('account/profile',undefined,controller.signal),
       auth?.auth.getUser(),
       request<{profilePhoto:string|null;vehiclePhoto:string|null}>('drivers/me/photos',undefined,controller.signal).catch(()=>null),
+      request<SavedCard[]>('cards',undefined,controller.signal).catch(()=>null),
     ])
-      .then(([profile,identity,photos])=>{
+      .then(([profile,identity,photos,savedCards])=>{
         if(controller.signal.aborted)return;
         if(identity?.error||!identity?.data.user)throw Error();
         setName(profile.name);setSavedName(profile.name);
         setEmail(identity.data.user.email??'');
         setPhone(identity.data.user.phone??'');
         if(photos){setProfilePhoto(photos.profilePhoto);setVehiclePhoto(photos.vehiclePhoto);}
+        if(savedCards)setCards(savedCards);
       })
       .catch(()=>{if(!controller.signal.aborted)setFailed(true);})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
@@ -114,6 +118,11 @@ export function MobileProfile(){
         </View>
         {vehiclePhoto&&<Image source={{uri:'data:image/jpeg;base64,'+vehiclePhoto}} style={{width:'100%',height:160,borderRadius:14,backgroundColor:palette['bg-surface-3']}} resizeMode="cover" accessibilityLabel="Driver vehicle photo"/>}
         {!!photoMessage&&<Text accessibilityLiveRegion="polite" style={[styles.muted,{fontSize:12,color:palette['brand-primary']}]}>{photoMessage}</Text>}
+      </View>
+      <View style={{gap:8,padding:12,borderRadius:16,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
+        <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Commission &amp; Payout Card</Text>
+        <Text style={[styles.muted,{fontSize:12}]}>Register a Visa or Mastercard for cash-ride commission settlements and receiving online-ride payouts.</Text>
+        <SavedCards cards={cards} onChange={setCards} mode="driver"/>
       </View>
       <Button secondary icon="user" label={t(editingName?'back':'editName')} disabled={busy} onPress={()=>{setName(savedName);setEditingName(v=>!v);}}/>
       {editingName&&<>
