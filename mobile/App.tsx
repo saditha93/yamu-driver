@@ -269,16 +269,16 @@ function Driver() {
       {!check ? <YamuLoader label="Checking verification…"/> : check.status!=='approved'&&
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
-      <DriverMap overlay={<>
-        {todayEarnings&&<View pointerEvents="none" style={{position:'absolute',top:12,left:12,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:13,paddingVertical:8,borderRadius:99,backgroundColor:'rgba(15,61,62,0.94)',borderWidth:1.5,borderColor:palette['brand-accent'],shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.22,elevation:4}}>
+      <DriverMap overlay={<View pointerEvents="none" style={{position:'absolute',top:12,left:12,right:12,flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:6}}>
+        {todayEarnings&&<View style={{flexDirection:'row',alignItems:'center',gap:7,maxWidth:'100%',paddingHorizontal:12,paddingVertical:7,borderRadius:99,backgroundColor:'rgba(15,61,62,0.94)',borderWidth:1.5,borderColor:palette['brand-accent'],shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.22,elevation:4}}>
           <Icon name="wallet" size={16} color={palette['brand-accent']}/>
-          <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:13}}>Today · {fare(todayEarnings.today)}</Text>
+          <Text numberOfLines={1} style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:13,flexShrink:1}}>Today · {fare(todayEarnings.today)}</Text>
         </View>}
-        {!!prefs.destinationLabel&&<View pointerEvents="none" style={{position:'absolute',top:12,right:12,maxWidth:170,flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:11,paddingVertical:8,borderRadius:99,backgroundColor:'rgba(232,168,56,0.95)',shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.2,elevation:4}}>
+        {!!prefs.destinationLabel&&<View style={{maxWidth:'100%',flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:11,paddingVertical:7,borderRadius:99,backgroundColor:'rgba(232,168,56,0.95)',shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.2,elevation:4}}>
           <Icon name="navigation" size={14} color={palette.ink}/>
-          <Text numberOfLines={1} style={{color:palette.ink,fontFamily:'PlusJakartaSans_700Bold',fontSize:12}}>{prefs.destinationLabel}</Text>
+          <Text numberOfLines={1} style={{color:palette.ink,fontFamily:'PlusJakartaSans_700Bold',fontSize:12,flexShrink:1}}>{prefs.destinationLabel}</Text>
         </View>}
-      </>}/>
+      </View>}/>
       <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:-18}]}>
         <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
