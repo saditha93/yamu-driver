@@ -26,7 +26,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
   const abort = () => timeout.abort();
   if (signal?.aborted) abort();
   signal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, body && path === 'drivers/me/verification' ? 45000 : 8000);
+  const timer = setTimeout(abort, body && path === 'drivers/me/verification' ? 45000 : path === 'account/register' || path === 'me' ? 15000 : 8000);
   try {
     const url = new URL('/v1/' + path, apiUrl);
     const headers: Record<string, string> = { Authorization: 'Bearer ' + session.access_token };
@@ -83,7 +83,7 @@ export type Trip = {
   completedStops?: number;
   driverLocation?: Pin & {capturedAt:string};
   pickupAt?: string;
-  mapDetails?: {encodedPolyline?:string;  pickup: Pin; dropoff: Pin; stops?:Pin[] };
+  mapDetails?: {encodedPolyline?:string; meters?:number; durationSeconds?:number; pickup: Pin; dropoff: Pin; stops?:Pin[] };
   id: string; pickup: string; dropoff: string; fareMinor: number; version: number; pickupPin?: string; cashRecordedAt: string | null;
   status: 'requested' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled';
 };

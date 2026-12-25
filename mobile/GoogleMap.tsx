@@ -68,9 +68,9 @@ function mapCategory(code?:string):keyof typeof vehicleSprites {
 }
 
 export const googleMapsEnabled = Platform.OS === 'android' && process.env.EXPO_PUBLIC_GOOGLE_MAPS === '1';
-export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,stops=[],route,choose,follow=false,fit=false}: {
+export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,stops=[],route,choose,follow=false,fit=false,height=305}: {
   stops?:LatLng[]; route?:LatLng[]; center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
-  categoryCode?:string; heading?:number;
+  categoryCode?:string; heading?:number; height?:number;
   choose?:(point:LatLng)=>void; follow?:boolean; fit?:boolean;
 }) {
   const map=useRef<MapView>(null);
@@ -106,7 +106,7 @@ export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,sto
   const fitRoute=()=>{if(fit&&pickup&&dropoff)map.current?.fitToCoordinates([pickup,...stops,dropoff],{edgePadding:{top:45,bottom:45,left:45,right:45},animated:false});};
   useEffect(()=>{fitRoute();},[fit,pickup?.latitude,pickup?.longitude,dropoff?.latitude,dropoff?.longitude,JSON.stringify(stops)]);
   if(!googleMapsEnabled) return null;
-  return <View style={{height:305,borderRadius:16,overflow:'hidden'}}>
+  return <View style={{height,borderRadius:16,overflow:'hidden'}}>
     <MapView key={attempt} ref={map} provider={PROVIDER_GOOGLE} style={{flex:1}}
       initialRegion={{...center,latitudeDelta:0.04,longitudeDelta:0.04}}
       onMapReady={()=>{fitRoute();setLoaded(true);}} onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}

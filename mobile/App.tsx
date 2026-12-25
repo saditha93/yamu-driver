@@ -47,10 +47,17 @@ function OfferCard({ offer, disabled, respond }: {
   const circumference=2*Math.PI*25;
   return <Reveal duration={260}><View style={styles.card}>
     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10}}>
-      <View style={{flex:1,gap:3}}>
-        <Text style={styles.heading}>{t('newOffer')}{offer.categoryName?' · '+offer.categoryName:''}</Text>
+      <View style={{flex:1,gap:4}}>
+        <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6}}>
+          <Text style={styles.heading}>{t('newOffer')}</Text>
+          {!!offer.categoryName&&<View style={{paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:palette['brand-accent-soft']}}><Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:11,color:palette['brand-primary']}}>{offer.categoryName}</Text></View>}
+        </View>
         <Text style={styles.title}>{fare(offer.fareMinor)}</Text>
-        <Text style={styles.muted}>{t('cash')}</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+          <Text style={styles.muted}>{t('cash')}</Text>
+          {offer.mapDetails?.meters!=null&&<Text style={[styles.muted,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>· {(offer.mapDetails.meters/1000).toFixed(1)} km</Text>}
+          {offer.mapDetails?.durationSeconds!=null&&<Text style={styles.muted}>· ~{Math.ceil(offer.mapDetails.durationSeconds/60)} min</Text>}
+        </View>
       </View>
       <View accessibilityLabel={seconds?seconds+' seconds to accept':'Offer expired'}
         style={{width:64,height:64,alignItems:'center',justifyContent:'center'}}>
@@ -81,6 +88,7 @@ function Driver() {
   const generation = useRef(0);
   const [check, setCheck] = useState<Check>();
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [todayEarnings, setTodayEarnings] = useState<{ today: number; rides: number }>();
   const [loaded, setLoaded] = useState(false);
   const [stale, setStale] = useState(false);
   const [pin, setPin] = useState('');
@@ -105,15 +113,17 @@ function Driver() {
         }
       } else {
         const version = generation.current;
-        const [active, incoming, verification] = await Promise.all([
+        const [active, incoming, verification, totals] = await Promise.all([
           request<{ trip: Trip | null }>('trips/active', undefined, signal),
           request<Offer[]>('drivers/me/offers', undefined, signal).catch(() => null),
           request<Check>('drivers/me/verification', undefined, signal).catch(() => null),
+          request<{ today: number; rides: number }>('earnings', undefined, signal).catch(() => null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip) apply(active.trip);
           setOffers(incoming ?? []);
           if (verification && version === generation.current) setCheck(verification);
+          if (totals) setTodayEarnings(totals);
           if (!active.trip && (!verification || !incoming)) throw new Error();
         }
       }
@@ -134,11 +144,11 @@ function Driver() {
     {(trip || check?.status!=='approved') &&
       <Reveal key={trip?.status??'verification'}><Text accessibilityRole="header" style={styles.title}>{trip?t(trip.status):t('verification')}</Text></Reveal>}
 
-    {stale && <Text accessibilityRole="alert" style={styles.error}>{t('stale')}</Text>}
+    {stale && <View accessibilityRole="alert" style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,paddingVertical:9,borderRadius:14,backgroundColor:'#FFF4DB',borderWidth:1,borderColor:'#F3C669'}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#D97706'}}/><Text style={[styles.body,{flex:1,fontSize:13,color:'#7C4A03'}]}>{t('stale')}</Text></View>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <>
-      {!['completed','cancelled','arrived'].includes(trip.status)&&<DriverMap trip={trip}/>}
-      <View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28}]}>
+      {!['completed','cancelled'].includes(trip.status)&&<DriverMap trip={trip} compact={trip.status==='arrived'}/>}
+      <View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:!['completed','cancelled'].includes(trip.status)?-18:0}]}>
       <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
@@ -224,7 +234,10 @@ function Driver() {
       {!check ? <Text style={styles.muted}>Checking verification…</Text> : check.status!=='approved'&&
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
-      <DriverMap/>
+      <DriverMap overlay={todayEarnings&&<View pointerEvents="none" style={{position:'absolute',top:12,left:12,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:13,paddingVertical:8,borderRadius:99,backgroundColor:'rgba(15,61,62,0.94)',borderWidth:1.5,borderColor:palette['brand-accent'],shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.22,elevation:4}}>
+        <Icon name="wallet" size={16} color={palette['brand-accent']}/>
+        <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:13}}>Today · {fare(todayEarnings.today)}</Text>
+      </View>}/>
       <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:-18}]}>
         <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
         <LocationSharing/>
