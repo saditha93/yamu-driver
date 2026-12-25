@@ -1,8 +1,17 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ComponentType } from 'react';
 import { View, Text } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { LatLng } from 'react-native-maps';
 import leaflet from './leaflet.generated.json';
+
+const MapWebView = WebView as unknown as ComponentType<{
+  ref?: unknown;
+  originWhitelist?: string[];
+  source: { html: string };
+  style?: object;
+  scrollEnabled?: boolean;
+  onLoadEnd?: () => void;
+}>;
 
 type SurgeZone = { id: string; pickup: string; latitude: number; longitude: number; radiusKm: number; surgePercent: number };
 
@@ -21,7 +30,7 @@ export function OpenMap({
   fit?: boolean;
   height?: number;
 }) {
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<{ injectJavaScript?: (js: string) => void } | null>(null);
 
   const html = useMemo(() => `<!doctype html>
 <html>
@@ -96,14 +105,14 @@ window.__yamuDriverUpdate = function(state) {
 
   return (
     <View style={{ height, borderRadius: 16, overflow: 'hidden', position: 'relative' }}>
-      <WebView
+      <MapWebView
         ref={webRef}
         originWhitelist={['*']}
         source={{ html }}
         style={{ flex: 1 }}
         scrollEnabled={false}
         onLoadEnd={() => {
-          webRef.current?.injectJavaScript(`window.__yamuDriverUpdate && window.__yamuDriverUpdate(${payload}); true;`);
+          webRef.current?.injectJavaScript?.(`window.__yamuDriverUpdate && window.__yamuDriverUpdate(${payload}); true;`);
         }}
       />
       <View pointerEvents="none" style={{ position: 'absolute', bottom: 8, left: 8, backgroundColor: 'rgba(15,61,62,0.85)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
