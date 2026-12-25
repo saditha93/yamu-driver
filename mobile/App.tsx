@@ -126,8 +126,16 @@ function Driver() {
     try {
       if (observed) {
         if (!['completed', 'cancelled'].includes(observed.status)) {
-          const latest = await request<Trip>('trips/' + observed.id, undefined, signal);
-          if (!signal.aborted && ride.current === observed && !pending.current) apply(latest);
+          const [latest, incoming] = await Promise.all([
+            request<Trip>('trips/' + observed.id, undefined, signal),
+            observed.status === 'in_progress'
+              ? request<Offer[]>('drivers/me/offers', undefined, signal).catch(() => null)
+              : Promise.resolve(null),
+          ]);
+          if (!signal.aborted && ride.current === observed && !pending.current) {
+            apply(latest);
+            if (incoming) setOffers(incoming);
+          }
         }
       } else {
         const version = generation.current;
@@ -244,13 +252,21 @@ function Driver() {
           <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:prefs.acceptNextRide?'white':palette.ink}}>{prefs.acceptNextRide?'ON':'OFF'}</Text>
         </View>
       </Pressable>}
+      {trip.status==='in_progress' && prefs.acceptNextRide && offers.length > 0 && <View style={{padding:13,borderRadius:15,backgroundColor:palette['brand-accent-soft'],borderWidth:1.5,borderColor:palette['brand-accent'],gap:4}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Next ride queued ({offers.length})</Text>
+          <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:'#92400E'}]}>{fare(offers[0].fareMinor)}</Text>
+        </View>
+        <Text numberOfLines={1} style={[styles.muted,{fontSize:12,color:palette.ink}]}>{offers[0].pickup} → {offers[0].dropoff}</Text>
+        <Text style={[styles.muted,{fontSize:11}]}>Finish this ride to accept your queued offer immediately.</Text>
+      </View>}
       {trip.status==='in_progress' && (trip.completedStops??0)<(trip.mapDetails?.stops?.length??0) && <Button icon="check" label={'Complete stop '+((trip.completedStops??0)+1)} disabled={busy||stale} onPress={()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/stop-complete',{version:trip.version})))}/>}
       {trip.status === 'in_progress' && (trip.completedStops??0)>=(trip.mapDetails?.stops?.length??0) && <Button icon="receipt" label={t('finishRide')} disabled={busy || stale} onPress={()=>{setError('');setCashTripId(trip.id);}} />}
       {cashTripId===trip.id&&trip.status==='in_progress'&&<Modal transparent animationType="none" onRequestClose={()=>{if(!busy)setCashTripId(undefined);}}>
         <View style={{flex:1,backgroundColor:'rgba(11,63,54,.48)',justifyContent:'flex-end'}}>
           <Reveal pop duration={320}><SafeAreaView accessibilityViewIsModal edges={['bottom']} style={{backgroundColor:palette['bg-surface'],borderTopLeftRadius:28,borderTopRightRadius:28,padding:18,gap:12}}>
             <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}>
-              <Text accessibilityRole="header" style={[styles.heading,{flex:1}]}>{trip.paymentMethod==='card'?'Confirm PayPal / Card ride':t('collectCash')}</Text>
+              <Text accessibilityRole="header" style={[styles.heading,{flex:1}]}>{trip.paymentMethod==='card'?'Confirm PayPal / Card ride':trip.paymentMethod==='wallet'?'Confirm Yamu Wallet ride':t('collectCash')}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={t('back')} disabled={busy} onPress={()=>setCashTripId(undefined)}
                 style={{width:44,height:44,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:palette['bg-surface-3']}}>
                 <Icon name="close"/>
@@ -258,6 +274,7 @@ function Driver() {
             </View>
             <Text style={[styles.title,{textAlign:'center'}]}>{fare(trip.fareMinor)}</Text>
             {trip.paymentMethod==='card'&&<Text style={[styles.muted,{textAlign:'center'}]}>{trip.paymentStatus==='paid'?'Settled online via PayPal — do not collect cash.':'Rider pays online via PayPal / Card.'}</Text>}
+            {trip.paymentMethod==='wallet'&&<Text style={[styles.muted,{textAlign:'center'}]}>Paid via Yamu Wallet — do not collect cash.</Text>}
             {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
             <Button icon={trip.paymentMethod==='card'?'check':'cash'} label={trip.paymentMethod==='card'?'Complete card ride':t('cashConfirm')} disabled={busy||stale} onPress={()=>void action(async()=>{
               apply(await request<Trip>('trips/'+trip.id+'/complete',{}));
