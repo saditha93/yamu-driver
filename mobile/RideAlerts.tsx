@@ -23,7 +23,6 @@ export async function setupOfferChannel(){
     N.setNotificationChannelAsync('rides',{
       name:'Ride alerts',
       importance:N.AndroidImportance.MAX,
-      sound:'default',
       enableVibrate:true,
       vibrationPattern:[0,250,150,250],
       enableLights:true,
