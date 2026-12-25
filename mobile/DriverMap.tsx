@@ -13,7 +13,7 @@ export function DriverMap({trip,compact=false,overlay}:{trip?:Trip;compact?:bool
   const [area,setArea]=useState<{latitude:number;longitude:number}>();
   const [zones,setZones]=useState<SurgeZone[]>([]);
   useEffect(()=>{
-    if(!googleMapsEnabled||trip?.mapDetails)return;
+    if(trip?.mapDetails)return;
     const controller=new AbortController();
     request<{center:{latitude:number;longitude:number}|null}>('drivers/me/map-center',undefined,controller.signal)
       .then(({center})=>{if(!controller.signal.aborted)setArea(center??undefined);}).catch(()=>{});
@@ -29,7 +29,7 @@ export function DriverMap({trip,compact=false,overlay}:{trip?:Trip;compact?:bool
   },[]);
   useForegroundRefresh(refresh);
   const driver=trip?.driverLocation??point,details=trip?.mapDetails,center=details?.pickup??driver??area;
-  if(!googleMapsEnabled||!center)return <View style={{borderRadius:18,backgroundColor:'#e5f0eb',padding:18,flexDirection:'row',alignItems:'center',gap:12}}><Icon name="location" size={35}/><Text style={[styles.body,{flex:1}]}>{t(googleMapsEnabled?'noPosition':'mapsError')}</Text></View>;
+  if(!center)return <View style={{borderRadius:18,backgroundColor:'#e5f0eb',padding:18,flexDirection:'row',alignItems:'center',gap:12}}><Icon name="location" size={35}/><Text style={[styles.body,{flex:1}]}>{t('noPosition')}</Text></View>;
   const topSurge=zones.find(z=>z.surgePercent>100);
   return <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
     <GoogleMap key={details?'trip':driver?'gps':'area'} center={center} driver={driver} surgeZones={details?[]:zones} categoryCode={trip?.categoryCode} heading={point?.heading} pickup={details?.pickup} dropoff={details?.dropoff} stops={details?.stops?.slice(trip?.completedStops??0)} route={decodeRoute(details?.encodedPolyline)} height={mapHeight} fit={!!details} follow={!details}/>
