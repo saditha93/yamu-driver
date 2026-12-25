@@ -1,6 +1,6 @@
 import {useLanguage} from './Language';
 import { useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, Text } from 'react-native';
+import { AppState, Linking, Platform, Pressable, Text, Vibration } from 'react-native';
 import * as N from 'expo-notifications';
 import * as Store from 'expo-secure-store';
 import { auth, request } from './client';
@@ -8,10 +8,45 @@ import { auth, request } from './client';
 const configured = Platform.OS==='android' && process.env.EXPO_PUBLIC_ANDROID_PUSH==='1';
 const key='yamu.push.v1';
 export async function setupOfferChannel(){
-  if(configured)await N.setNotificationChannelAsync('ride-offers-v2',{name:'New ride offers',importance:N.AndroidImportance.HIGH,sound:'yamu_offer.wav',vibrationPattern:[0,140,100,140]});
+  if (Platform.OS !== 'android') return;
+  await Promise.allSettled([
+    N.setNotificationChannelAsync('ride-offers-v2',{
+      name:'New ride offers',
+      importance:N.AndroidImportance.MAX,
+      sound:'yamu_offer.wav',
+      enableVibrate:true,
+      vibrationPattern:[0,350,200,350,200,450],
+      enableLights:true,
+      lightColor:'#E8A838',
+      lockscreenVisibility:N.AndroidNotificationVisibility.PUBLIC,
+    }),
+    N.setNotificationChannelAsync('rides',{
+      name:'Ride alerts',
+      importance:N.AndroidImportance.MAX,
+      sound:'default',
+      enableVibrate:true,
+      vibrationPattern:[0,250,150,250],
+      enableLights:true,
+      lightColor:'#E8A838',
+      lockscreenVisibility:N.AndroidNotificationVisibility.PUBLIC,
+    }),
+  ]);
+}
+export function alertNewOffer(pickup: string, dropoff: string, fareLabel: string) {
+  try { Vibration.vibrate([0, 350, 200, 350]); } catch { /* ignore */ }
+  void N.scheduleNotificationAsync({
+    content: {
+      title: `New ride · ${fareLabel}`,
+      body: `${pickup} → ${dropoff}`,
+      sound: Platform.OS === 'android' ? 'yamu_offer.wav' : true,
+      priority: N.AndroidNotificationPriority.MAX,
+      ...(Platform.OS === 'android' ? { channelId: 'ride-offers-v2' } : {}),
+    },
+    trigger: null,
+  }).catch(() => {});
 }
 // Android controls alert volume, vibration and Do Not Disturb.
-if(configured)N.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
+N.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
 type Binding={account:string;token:string};
 async function binding():Promise<Binding|undefined> {
   const value=await Store.getItemAsync(key);

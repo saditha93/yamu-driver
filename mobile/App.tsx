@@ -11,7 +11,7 @@ import {TripChat} from './TripChat';
 import {TripSharing} from './TripSharing';
 import {TrafficEta} from './TrafficEta';
 import {DriverMap} from './DriverMap';
-import {setupOfferChannel} from './RideAlerts';
+import {alertNewOffer,setupOfferChannel} from './RideAlerts';
 import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
 import { useEffect, useCallback, useRef, useState } from 'react';
@@ -101,6 +101,15 @@ function Driver() {
   const generation = useRef(0);
   const [check, setCheck] = useState<Check>();
   const [offers, setOffers] = useState<Offer[]>([]);
+  const seenOfferIds = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    for (const o of offers) {
+      if (!seenOfferIds.current.has(o.id)) {
+        seenOfferIds.current.add(o.id);
+        alertNewOffer(locationLabel(o.pickup, 'Pickup'), locationLabel(o.dropoff, 'Destination'), fare(o.fareMinor));
+      }
+    }
+  }, [offers]);
   const [todayEarnings, setTodayEarnings] = useState<{ today: number; rides: number }>();
   const [prefs, setPrefs] = useState<{ destinationLabel: string | null; acceptNextRide: boolean }>({ destinationLabel: null, acceptNextRide: false });
   const [platformCfg, setPlatformCfg] = useState<{ dailyQuestTargetRides: number; dailyQuestBonusLkr: number; docExpiryWarningDays: number; announcementBanner?: string }>({ dailyQuestTargetRides: 5, dailyQuestBonusLkr: 500, docExpiryWarningDays: 30 });
