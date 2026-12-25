@@ -1,6 +1,6 @@
 import {useLanguage} from './Language';
 import {palette} from './HeritageAssets';
-import {RouteSummary,Tile,Reveal,HeritageBackdrop,Icon} from './Design';
+import {RouteSummary,Tile,Reveal,HeritageBackdrop,Icon,YamuLoader} from './Design';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { fare, request, type Trip } from './client';
@@ -96,7 +96,7 @@ export function HistoryList() {
   }, [cursor,query]);
   return <>
     <Text style={styles.heading}>{t('yourRides')}</Text>
-    {busy ? <Text accessibilityLiveRegion="polite" style={styles.muted}>{t('loadingRides')}</Text> : failed ?
+    {busy ? <YamuLoader compact label={t('loadingRides')}/> : failed ?
       <Button secondary label={t('retryHistory')} onPress={() => setQuery({...query})}/> :
       items.length ? items.map(item=><Record key={item.id} item={item}/>) : <Text style={styles.muted}>{t('noHistory')}</Text>}
     {(query.cursors.length>1||next)&&<View style={{gap:8}}>

@@ -4,7 +4,7 @@ import {PlusJakartaSans_400Regular,PlusJakartaSans_500Medium,PlusJakartaSans_700
 import {JetBrainsMono_700Bold} from '@expo-google-fonts/jetbrains-mono';
 import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
-import {Icon,PulseHalo,Reveal,RouteSummary,Tile,StatusIllustration,locationLabel} from './Design';
+import {Icon,PulseHalo,Reveal,RouteSummary,Tile,StatusIllustration,YamuLoader,locationLabel} from './Design';
 import {palette} from './HeritageAssets';
 import {Safety} from './Safety';
 import {TripChat} from './TripChat';
@@ -231,7 +231,7 @@ function Driver() {
       <LocationSharing tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
       {['completed','cancelled'].includes(trip.status) && <Button icon="home" label={t('backOffers')} onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
     </View></> : <>
-      {!check ? <Text style={styles.muted}>Checking verification…</Text> : check.status!=='approved'&&
+      {!check ? <YamuLoader label="Checking verification…"/> : check.status!=='approved'&&
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
       <DriverMap overlay={todayEarnings&&<View pointerEvents="none" style={{position:'absolute',top:12,left:12,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:13,paddingVertical:8,borderRadius:99,backgroundColor:'rgba(15,61,62,0.94)',borderWidth:1.5,borderColor:palette['brand-accent'],shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.22,elevation:4}}>
