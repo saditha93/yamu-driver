@@ -84,7 +84,7 @@ export type Trip = {
   driverLocation?: Pin & {capturedAt:string};
   pickupAt?: string;
   mapDetails?: {encodedPolyline?:string; meters?:number; durationSeconds?:number; pickup: Pin; dropoff: Pin; stops?:Pin[] };
-  id: string; pickup: string; dropoff: string; fareMinor: number; tipMinor?: number; paymentMethod?: 'cash' | 'lankaqr' | 'card' | 'wallet'; version: number; pickupPin?: string; cashRecordedAt: string | null;
+  id: string; pickup: string; dropoff: string; fareMinor: number; tipMinor?: number; paymentMethod?: 'cash' | 'lankaqr' | 'card' | 'wallet'; paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded'; version: number; pickupPin?: string; cashRecordedAt: string | null;
   status: 'requested' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled';
 };
 
