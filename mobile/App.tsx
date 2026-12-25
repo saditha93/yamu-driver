@@ -20,7 +20,7 @@ import { Alert, Linking, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
 import {Shell} from './Shell';
-import {Button,CashReceipt,styles,useForegroundRefresh} from './Ui';
+import {Button,CashReceipt,notifySync,styles,useForegroundRefresh} from './Ui';
 
 function pickupTime(iso: string) {
   return new Date(iso).toLocaleString('en-GB', {
@@ -143,13 +143,13 @@ function Driver() {
       if (!signal.aborted) { setLoaded(true); setStale(false); }
     } catch { if (!signal.aborted) setStale(true); }
   }, []);
-  useForegroundRefresh(refresh);
+  useForegroundRefresh(refresh, 'dispatch');
   useEffect(()=>{void setupOfferChannel().catch(()=>{});},[]);
 
   async function action(work: () => Promise<void>) {
     if (pending.current) return;
     setError(''); pending.current = true; setBusy(true);
-    try { await work(); }
+    try { await work(); notifySync('dispatch'); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not update this ride.'); }
     finally { pending.current = false; setBusy(false); }
   }
