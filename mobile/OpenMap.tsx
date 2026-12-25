@@ -100,7 +100,7 @@ window.__yamuDriverUpdate = function(state) {
   }), [pickup, dropoff, driver, surgeZones, stops, route, follow, fit]);
 
   useEffect(() => {
-    webRef.current?.injectJavaScript(`window.__yamuDriverUpdate && window.__yamuDriverUpdate(${payload}); true;`);
+    webRef.current?.injectJavaScript?.(`window.__yamuDriverUpdate && window.__yamuDriverUpdate(${payload}); true;`);
   }, [payload]);
 
   return (
