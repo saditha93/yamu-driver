@@ -358,12 +358,12 @@ function Driver() {
                 <Pressable accessibilityRole="button" disabled={busy} onPress={()=>setOnMyWayOpen(false)} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Icon name="close"/></Pressable>
               </View>
               <Text style={styles.muted}>Choose a town or enter your area to focus offers heading that way.</Text>
-              <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-                {(zoneNames.length?zoneNames:['Colombo Fort','Kandy','Ella','Badulla','Galle']).map(city=><Pressable key={city} accessibilityRole="button" onPress={()=>setDestInput(city)}
+              {zoneNames.length > 0 && <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+                {zoneNames.map(city=><Pressable key={city} accessibilityRole="button" onPress={()=>setDestInput(city)}
                   style={{paddingHorizontal:12,paddingVertical:8,borderRadius:99,backgroundColor:destInput===city?palette['brand-primary']:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
                   <Text style={{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:destInput===city?'white':palette.ink}}>{city}</Text>
                 </Pressable>)}
-              </View>
+              </View>}
               <TextInput accessibilityLabel="Destination area" style={styles.input} placeholder="e.g. Dehiwala, Kandy Town" placeholderTextColor={palette['ink-secondary']} value={destInput} onChangeText={setDestInput} maxLength={80}/>
               <View style={{flexDirection:'row',gap:8}}>
                 {!!prefs.destinationLabel&&<View style={{flex:1}}><Button secondary label="Clear" disabled={busy} onPress={()=>void action(async()=>{
