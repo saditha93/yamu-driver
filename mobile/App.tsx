@@ -260,6 +260,25 @@ function Driver() {
           </View>
           {todayEarnings&&<Text style={[styles.muted,{fontSize:12}]}>{todayEarnings.rides} {todayEarnings.rides===1?'ride':'rides'}</Text>}
         </View>
+        {(() => {
+          const soon = [
+            check?.licenceUntil ? { label: 'Driving licence', days: Math.ceil((Date.parse(check.licenceUntil) - Date.now()) / 864e5) } : null,
+            check?.insuranceUntil ? { label: 'Insurance', days: Math.ceil((Date.parse(check.insuranceUntil) - Date.now()) / 864e5) } : null,
+          ].filter((d): d is { label: string; days: number } => Boolean(d && Number.isFinite(d.days) && d.days <= 30));
+          return soon.length > 0 ? <View style={{flexDirection:'row',alignItems:'center',gap:8,padding:11,borderRadius:14,backgroundColor:'#FFF4DB',borderWidth:1,borderColor:'#F3C669'}}>
+            <Icon name="fileCheck" size={18} color="#92400E"/>
+            <Text style={[styles.body,{flex:1,fontSize:13,color:'#7C4A03'}]}>{soon[0].label} {soon[0].days <= 0 ? 'expired' : `expires in ${soon[0].days}d`} · Renew in Docs to stay online.</Text>
+          </View> : null;
+        })()}
+        {todayEarnings&&<View style={{padding:12,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,gap:6}}>
+          <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+            <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Daily Quest · Complete 5 rides</Text>
+            <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold'}]}>{Math.min(todayEarnings.rides,5)} / 5</Text>
+          </View>
+          <View style={{height:7,borderRadius:99,backgroundColor:palette['bg-surface-3'],overflow:'hidden'}}>
+            <View style={{width:`${Math.min(100,Math.round((todayEarnings.rides/5)*100))}%`,height:7,borderRadius:99,backgroundColor:todayEarnings.rides>=5?'#10B981':palette['brand-accent']}}/>
+          </View>
+        </View>}
         <LocationSharing/>
         <Text accessibilityRole="header" style={styles.heading}>{offers.length?t('incomingRides'):t('rideRequests')}</Text>
         {!offers.length&&<Text style={styles.muted}>{loaded?t('newRides'):t('checkingRides')}</Text>}
