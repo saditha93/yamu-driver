@@ -4,7 +4,7 @@ import {MapLoading,useMotion} from './Design';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {useLanguage} from './Language';
 import { Platform, View, Pressable, Text } from 'react-native';
-import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
+import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE, UrlTile, type LatLng } from 'react-native-maps';
 
 export function decodeRoute(value?:string):LatLng[]|undefined{
   if(!value)return;
@@ -79,11 +79,12 @@ export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCo
   const {t}=useLanguage();
   const [attempt,retry]=useState(0);
   const [timedOut,setTimedOut]=useState(false);
+  const [useOpenMap,setUseOpenMap]=useState(!googleMapsEnabled);
   useEffect(()=>{
-    if(loaded||!googleMapsEnabled)return;
-    const timer=setTimeout(()=>setTimedOut(true),12000);
+    if(loaded||useOpenMap)return;
+    const timer=setTimeout(()=>{setTimedOut(true);setUseOpenMap(true);},12000);
     return ()=>clearTimeout(timer);
-  },[loaded,attempt]);
+  },[loaded,attempt,useOpenMap]);
   const motion=useMotion();
   const [phase,setPhase]=useState(0);
   const category=mapCategory(categoryCode);
@@ -106,12 +107,13 @@ export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCo
   },[follow,driver?.latitude,driver?.longitude]);
   const fitRoute=()=>{if(fit&&pickup&&dropoff)map.current?.fitToCoordinates([pickup,...stops,dropoff],{edgePadding:{top:45,bottom:45,left:45,right:45},animated:false});};
   useEffect(()=>{fitRoute();},[fit,pickup?.latitude,pickup?.longitude,dropoff?.latitude,dropoff?.longitude,JSON.stringify(stops)]);
-  if(!googleMapsEnabled) return null;
-  return <View style={{height,borderRadius:16,overflow:'hidden'}}>
-    <MapView key={attempt} ref={map} provider={PROVIDER_GOOGLE} style={{flex:1}}
+  if(!googleMapsEnabled && !useOpenMap) return null;
+  return <View style={{height,borderRadius:16,overflow:'hidden',position:'relative'}}>
+    <MapView key={attempt+(useOpenMap?':osm':':g')} ref={map} provider={useOpenMap?undefined:PROVIDER_GOOGLE} style={{flex:1}}
       initialRegion={{...center,latitudeDelta:0.04,longitudeDelta:0.04}}
       onMapReady={()=>{fitRoute();setLoaded(true);}} onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}
-      mapType="standard" accessibilityLabel="Google Maps">
+      mapType={useOpenMap?'none':'standard'} accessibilityLabel={useOpenMap?'OpenMap':'Google Maps'}>
+      {useOpenMap&&<UrlTile urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maximumZ={19} flipY={false} zIndex={-1}/>}
       {points.length>1&&<>
         <Polyline coordinates={points} strokeColor={accent+'57'} strokeWidth={16} zIndex={1} lineCap="round" lineJoin="round"/>
         <Polyline coordinates={points} strokeColor={palette['map-route']} strokeWidth={6.5} zIndex={2} lineCap="round" lineJoin="round"/>
