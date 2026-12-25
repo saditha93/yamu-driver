@@ -4,7 +4,7 @@ import {MapLoading,useMotion} from './Design';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {useLanguage} from './Language';
 import { Platform, View, Pressable, Text } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
+import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
 
 export function decodeRoute(value?:string):LatLng[]|undefined{
   if(!value)return;
@@ -68,9 +68,10 @@ function mapCategory(code?:string):keyof typeof vehicleSprites {
 }
 
 export const googleMapsEnabled = Platform.OS === 'android' && process.env.EXPO_PUBLIC_GOOGLE_MAPS === '1';
-export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,stops=[],route,choose,follow=false,fit=false,height=305}: {
+export type SurgeZone = { id: string; pickup: string; latitude: number; longitude: number; radiusKm: number; surgePercent: number };
+export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCode,heading,stops=[],route,choose,follow=false,fit=false,height=305}: {
   stops?:LatLng[]; route?:LatLng[]; center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
-  categoryCode?:string; heading?:number; height?:number;
+  surgeZones?:SurgeZone[]; categoryCode?:string; heading?:number; height?:number;
   choose?:(point:LatLng)=>void; follow?:boolean; fit?:boolean;
 }) {
   const map=useRef<MapView>(null);
@@ -116,6 +117,12 @@ export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,sto
         <Polyline coordinates={points} strokeColor={palette['map-route']} strokeWidth={6.5} zIndex={2} lineCap="round" lineJoin="round"/>
         {dashes.map((dash,index)=><Polyline key={index} coordinates={dash} strokeColor={accent} strokeWidth={2.8} zIndex={3} lineCap="round"/>)}
       </>}
+      {!pickup && surgeZones.filter(z=>z.surgePercent>100).map(zone=>{
+        const high=zone.surgePercent>=150;
+        return <Circle key={zone.id} center={{latitude:zone.latitude,longitude:zone.longitude}} radius={Math.min(zone.radiusKm,12)*500}
+          fillColor={high?'rgba(239,68,68,0.22)':'rgba(232,168,56,0.22)'}
+          strokeColor={high?'rgba(239,68,68,0.7)':'rgba(217,119,6,0.75)'} strokeWidth={1.8}/>;
+      })}
       {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={palette['map-pin-pickup']}/>}
       {stops.map((stop,index)=><Marker key={index} coordinate={stop} title={'Stop '+(index+1)} pinColor={palette['map-pin-stop']}/>)}
       {dropoff && <Marker coordinate={dropoff} title="Drop-off" pinColor={palette['map-pin-dropoff']}/>}
