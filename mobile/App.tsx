@@ -36,6 +36,7 @@ function OfferCard({ offer, disabled, respond }: {
 }) {
   const {t}=useLanguage();
   const [seconds, setSeconds] = useState(0);
+  const [declining, setDeclining] = useState(false);
   useEffect(() => {
     const remaining = Date.parse(offer.expiresAt) - (offer.serverTime ? Date.parse(offer.serverTime) : Date.now());
     const end = performance.now() + remaining;
@@ -74,10 +75,22 @@ function OfferCard({ offer, disabled, respond }: {
     <RouteSummary pickup={offer.pickup} dropoff={offer.dropoff}/>
     {!!offer.discountMinor&&<Text style={styles.body}>{t('originalFare')} {fare(offer.originalFareMinor??offer.fareMinor)} · {t('discount')} {fare(offer.discountMinor)}</Text>}
     {!!offer.mapDetails?.stops?.length&&<Text style={styles.body}>{offer.mapDetails.stops.length} intermediate stops</Text>}
-    <View style={{flexDirection:'row',gap:8}}>
-      <View style={{flex:2}}><Button icon="close" secondary label={t('decline')} disabled={disabled || !seconds} onPress={() => respond('decline')} /></View>
+    {declining ? <View style={{gap:8,padding:12,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
+      <Text style={styles.heading}>{t('declineReasonTitle')}</Text>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+        {(['declineTooFar','declineBreak','declineTraffic','declineOther'] as const).map(reason=><Pressable key={reason} accessibilityRole="button" disabled={disabled||!seconds} onPress={()=>respond('decline')}
+          style={({pressed})=>({paddingHorizontal:12,paddingVertical:9,borderRadius:99,backgroundColor:palette['bg-surface'],borderWidth:1,borderColor:palette.border,opacity:pressed?0.7:1})}>
+          <Text style={[styles.body,{fontSize:13}]}>{t(reason)}</Text>
+        </Pressable>)}
+      </View>
+      <View style={{flexDirection:'row',gap:8}}>
+        <View style={{flex:1}}><Button secondary label={t('back')} disabled={disabled} onPress={()=>setDeclining(false)}/></View>
+        <View style={{flex:1}}><Button icon="close" secondary label={t('declineSkip')} disabled={disabled||!seconds} onPress={()=>respond('decline')}/></View>
+      </View>
+    </View> : <View style={{flexDirection:'row',gap:8}}>
+      <View style={{flex:2}}><Button icon="close" secondary label={t('decline')} disabled={disabled || !seconds} onPress={() => setDeclining(true)} /></View>
       <View style={{flex:3}}><PulseHalo active={!disabled && seconds > 0} color={palette['brand-accent']} radius={18}><Button icon="check" label={t('accept')} disabled={disabled || !seconds} onPress={() => respond('accept')} /></PulseHalo></View>
-    </View>
+    </View>}
   </View></Reveal>;
 }
 
@@ -240,6 +253,13 @@ function Driver() {
       </View>}/>
       <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:-18}]}>
         <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:'#E4F3EB'}}>
+            <Icon name="shield" size={14} color="#047857"/>
+            <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}}>{t('verifiedPartner')}</Text>
+          </View>
+          {todayEarnings&&<Text style={[styles.muted,{fontSize:12}]}>{todayEarnings.rides} {todayEarnings.rides===1?'ride':'rides'}</Text>}
+        </View>
         <LocationSharing/>
         <Text accessibilityRole="header" style={styles.heading}>{offers.length?t('incomingRides'):t('rideRequests')}</Text>
         {!offers.length&&<Text style={styles.muted}>{loaded?t('newRides'):t('checkingRides')}</Text>}
