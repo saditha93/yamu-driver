@@ -104,6 +104,7 @@ function Driver() {
   const [todayEarnings, setTodayEarnings] = useState<{ today: number; rides: number }>();
   const [prefs, setPrefs] = useState<{ destinationLabel: string | null; acceptNextRide: boolean }>({ destinationLabel: null, acceptNextRide: false });
   const [platformCfg, setPlatformCfg] = useState<{ dailyQuestTargetRides: number; dailyQuestBonusLkr: number; docExpiryWarningDays: number; announcementBanner?: string }>({ dailyQuestTargetRides: 5, dailyQuestBonusLkr: 500, docExpiryWarningDays: 30 });
+  const [zoneNames, setZoneNames] = useState<string[]>([]);
   const [onMyWayOpen, setOnMyWayOpen] = useState(false);
   const [destInput, setDestInput] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -130,13 +131,14 @@ function Driver() {
         }
       } else {
         const version = generation.current;
-        const [active, incoming, verification, totals, savedPrefs, pubCfg] = await Promise.all([
+        const [active, incoming, verification, totals, savedPrefs, pubCfg, zones] = await Promise.all([
           request<{ trip: Trip | null }>('trips/active', undefined, signal),
           request<Offer[]>('drivers/me/offers', undefined, signal).catch(() => null),
           request<Check>('drivers/me/verification', undefined, signal).catch(() => null),
           request<{ today: number; rides: number }>('earnings', undefined, signal).catch(() => null),
           request<{ destinationLabel: string | null; acceptNextRide: boolean }>('drivers/me/preferences', undefined, signal).catch(() => null),
           request<{ dailyQuestTargetRides: number; dailyQuestBonusLkr: number; docExpiryWarningDays: number; announcementBanner?: string }>('config/public', undefined, signal).catch(() => null),
+          request<{ pickup: string }[]>('drivers/me/zones', undefined, signal).catch(() => null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip) apply(active.trip);
@@ -145,6 +147,7 @@ function Driver() {
           if (totals) setTodayEarnings(totals);
           if (savedPrefs) setPrefs(savedPrefs);
           if (pubCfg) setPlatformCfg(pubCfg);
+          if (zones?.length) setZoneNames([...new Set(zones.map(z => z.pickup))].slice(0, 8));
           if (!active.trip && (!verification || !incoming)) throw new Error();
         }
       }
@@ -339,7 +342,7 @@ function Driver() {
               </View>
               <Text style={styles.muted}>Choose a town or enter your area to focus offers heading that way.</Text>
               <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-                {['Colombo Fort','Kandy','Ella','Badulla','Galle'].map(city=><Pressable key={city} accessibilityRole="button" onPress={()=>setDestInput(city)}
+                {(zoneNames.length?zoneNames:['Colombo Fort','Kandy','Ella','Badulla','Galle']).map(city=><Pressable key={city} accessibilityRole="button" onPress={()=>setDestInput(city)}
                   style={{paddingHorizontal:12,paddingVertical:8,borderRadius:99,backgroundColor:destInput===city?palette['brand-primary']:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
                   <Text style={{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:destInput===city?'white':palette.ink}}>{city}</Text>
                 </Pressable>)}
