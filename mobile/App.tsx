@@ -103,6 +103,7 @@ function Driver() {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [todayEarnings, setTodayEarnings] = useState<{ today: number; rides: number }>();
   const [prefs, setPrefs] = useState<{ destinationLabel: string | null; acceptNextRide: boolean }>({ destinationLabel: null, acceptNextRide: false });
+  const [platformCfg, setPlatformCfg] = useState<{ dailyQuestTargetRides: number; dailyQuestBonusLkr: number; docExpiryWarningDays: number; announcementBanner?: string }>({ dailyQuestTargetRides: 5, dailyQuestBonusLkr: 500, docExpiryWarningDays: 30 });
   const [onMyWayOpen, setOnMyWayOpen] = useState(false);
   const [destInput, setDestInput] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -129,12 +130,13 @@ function Driver() {
         }
       } else {
         const version = generation.current;
-        const [active, incoming, verification, totals, savedPrefs] = await Promise.all([
+        const [active, incoming, verification, totals, savedPrefs, pubCfg] = await Promise.all([
           request<{ trip: Trip | null }>('trips/active', undefined, signal),
           request<Offer[]>('drivers/me/offers', undefined, signal).catch(() => null),
           request<Check>('drivers/me/verification', undefined, signal).catch(() => null),
           request<{ today: number; rides: number }>('earnings', undefined, signal).catch(() => null),
           request<{ destinationLabel: string | null; acceptNextRide: boolean }>('drivers/me/preferences', undefined, signal).catch(() => null),
+          request<{ dailyQuestTargetRides: number; dailyQuestBonusLkr: number; docExpiryWarningDays: number; announcementBanner?: string }>('config/public', undefined, signal).catch(() => null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip) apply(active.trip);
@@ -142,6 +144,7 @@ function Driver() {
           if (verification && version === generation.current) setCheck(verification);
           if (totals) setTodayEarnings(totals);
           if (savedPrefs) setPrefs(savedPrefs);
+          if (pubCfg) setPlatformCfg(pubCfg);
           if (!active.trip && (!verification || !incoming)) throw new Error();
         }
       }
@@ -288,25 +291,31 @@ function Driver() {
           </View>
           {todayEarnings&&<Text style={[styles.muted,{fontSize:12}]}>{todayEarnings.rides} {todayEarnings.rides===1?'ride':'rides'}</Text>}
         </View>
+        {!!platformCfg.announcementBanner&&<View style={{padding:10,borderRadius:12,backgroundColor:'#E0F2FE',borderWidth:1,borderColor:'#7DD3FC'}}><Text style={[styles.body,{fontSize:13,color:'#0C4A6E'}]}>{platformCfg.announcementBanner}</Text></View>}
         {(() => {
+          const warnDays = platformCfg.docExpiryWarningDays || 30;
           const soon = [
             check?.licenceUntil ? { label: 'Driving licence', days: Math.ceil((Date.parse(check.licenceUntil) - Date.now()) / 864e5) } : null,
             check?.insuranceUntil ? { label: 'Insurance', days: Math.ceil((Date.parse(check.insuranceUntil) - Date.now()) / 864e5) } : null,
-          ].filter((d): d is { label: string; days: number } => Boolean(d && Number.isFinite(d.days) && d.days <= 30));
+          ].filter((d): d is { label: string; days: number } => Boolean(d && Number.isFinite(d.days) && d.days <= warnDays));
           return soon.length > 0 ? <View style={{flexDirection:'row',alignItems:'center',gap:8,padding:11,borderRadius:14,backgroundColor:'#FFF4DB',borderWidth:1,borderColor:'#F3C669'}}>
             <Icon name="fileCheck" size={18} color="#92400E"/>
             <Text style={[styles.body,{flex:1,fontSize:13,color:'#7C4A03'}]}>{soon[0].label} {soon[0].days <= 0 ? 'expired' : `expires in ${soon[0].days}d`} · Renew in Docs to stay online.</Text>
           </View> : null;
         })()}
-        {todayEarnings&&<View style={{padding:12,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,gap:6}}>
-          <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-            <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Daily Quest · Complete 5 rides</Text>
-            <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold'}]}>{Math.min(todayEarnings.rides,5)} / 5</Text>
-          </View>
-          <View style={{height:7,borderRadius:99,backgroundColor:palette['bg-surface-3'],overflow:'hidden'}}>
-            <View style={{width:`${Math.min(100,Math.round((todayEarnings.rides/5)*100))}%`,height:7,borderRadius:99,backgroundColor:todayEarnings.rides>=5?'#10B981':palette['brand-accent']}}/>
-          </View>
-        </View>}
+        {todayEarnings&&(() => {
+          const target = Math.max(1, platformCfg.dailyQuestTargetRides || 5);
+          const bonus = platformCfg.dailyQuestBonusLkr ?? 0;
+          return <View style={{padding:12,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,gap:6}}>
+            <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+              <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Daily Quest · Complete {target} rides{bonus>0?` (+LKR ${bonus})`:''}</Text>
+              <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold'}]}>{Math.min(todayEarnings.rides,target)} / {target}</Text>
+            </View>
+            <View style={{height:7,borderRadius:99,backgroundColor:palette['bg-surface-3'],overflow:'hidden'}}>
+              <View style={{width:`${Math.min(100,Math.round((todayEarnings.rides/target)*100))}%`,height:7,borderRadius:99,backgroundColor:todayEarnings.rides>=target?'#10B981':palette['brand-accent']}}/>
+            </View>
+          </View>;
+        })()}
         <LocationSharing/>
         <Pressable accessibilityRole="button" disabled={busy||stale} onPress={()=>{setDestInput(prefs.destinationLabel??'');setOnMyWayOpen(true);}}
           style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,padding:12,borderRadius:14,
