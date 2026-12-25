@@ -191,6 +191,15 @@ function Driver() {
       {!['completed','cancelled'].includes(trip.status)&&<DriverMap trip={trip} compact={trip.status==='arrived'}/>}
       <View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:!['completed','cancelled'].includes(trip.status)?-18:0}]}>
       <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
+      {['assigned','arrived','in_progress','completed'].includes(trip.status)&&<View style={{flexDirection:'row',gap:5}}>
+        {(['assigned','arrived','in_progress','completed'] as const).map((step,idx)=>{
+          const cur=(['assigned','arrived','in_progress','completed'] as const).indexOf(trip.status as 'assigned'|'arrived'|'in_progress'|'completed');
+          const lbl=['Pickup','Arrived','On trip','Done'][idx];
+          return <View key={step} style={{flex:1,minHeight:32,justifyContent:'center',alignItems:'center',borderRadius:9,backgroundColor:idx===cur?palette['brand-accent-soft']:idx<cur?'#E4F3EB':palette['bg-surface-2']}}>
+            <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>{lbl}</Text>
+          </View>;
+        })}
+      </View>}
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       {trip.status==='assigned'?<View style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:16,backgroundColor:palette['bg-surface-2']}}>
@@ -233,7 +242,18 @@ function Driver() {
               const disabled=busy||stale||(editing?!pin:pin.length===4);
               return <Pressable key={key} accessibilityRole="button" accessibilityLabel={key==='C'?t('clearPickupPin'):key==='⌫'?t('deletePickupDigit'):key}
                 disabled={disabled} accessibilityState={{disabled}}
-                onPress={()=>setPin(current=>key==='C'?'':key==='⌫'?current.slice(0,-1):(current+key).slice(0,4))}
+                onPress={()=>{
+                  const next = key==='C'?'':key==='⌫'?pin.slice(0,-1):(pin+key).slice(0,4);
+                  setPin(next);
+                  if (!editing && next.length === 4 && !busy && !stale) {
+                    setTimeout(() => {
+                      void action(async () => {
+                        apply(await request<Trip>('trips/' + trip.id + '/start', { pin: next }));
+                        setPin('');
+                      });
+                    }, 120);
+                  }
+                }}
                 style={({pressed})=>({flex:1,minHeight:49,alignItems:'center',justifyContent:'center',borderRadius:12,
                   backgroundColor:editing?palette['bg-surface-2']:palette['bg-surface-3'],opacity:disabled||pressed?0.5:1})}>
                 {editing?<Icon name={key==='C'?'x':'close'} size={18}/>:<Text style={styles.heading}>{key}</Text>}
