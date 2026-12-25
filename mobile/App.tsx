@@ -29,7 +29,7 @@ function pickupTime(iso: string) {
   }) + ' · Sri Lanka';
 }
 
-type Offer = { originalFareMinor?:number;discountMinor?:number; categoryName?:string; pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number; mapDetails?:Trip['mapDetails'] };
+type Offer = { originalFareMinor?:number;discountMinor?:number; categoryName?:string; pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number; paymentMethod?: Trip['paymentMethod']; mapDetails?:Trip['mapDetails'] };
 
 function OfferCard({ offer, disabled, respond }: {
   offer: Offer; disabled: boolean; respond: (decision: 'accept' | 'decline') => void;
@@ -55,7 +55,7 @@ function OfferCard({ offer, disabled, respond }: {
         </View>
         <Text style={styles.title}>{fare(offer.fareMinor)}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
-          <Text style={styles.muted}>{t('cash')}</Text>
+          <Text style={styles.muted}>{offer.paymentMethod==='wallet'?'Yamu Wallet':offer.paymentMethod==='card'?'PayPal / Card':t('cash')}</Text>
           {offer.mapDetails?.meters!=null&&<Text style={[styles.muted,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>· {(offer.mapDetails.meters/1000).toFixed(1)} km</Text>}
           {offer.mapDetails?.durationSeconds!=null&&<Text style={styles.muted}>· ~{Math.ceil(offer.mapDetails.durationSeconds/60)} min</Text>}
         </View>
@@ -197,7 +197,7 @@ function Driver() {
       {trip.guestName && <Text style={styles.body}>{t('guest')} · {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
 
-      {trip.status === 'completed' ? <CashReceipt trip={trip} /> : trip.status!=='arrived'&&<Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?`PayPal / Card · ${trip.paymentStatus==='paid'?'Paid':'Pending'}`:t('cash')}</Text>}
+      {trip.status === 'completed' ? <CashReceipt trip={trip} /> : trip.status!=='arrived'&&<Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?`PayPal / Card · ${trip.paymentStatus==='paid'?'Paid':'Pending'}`:trip.paymentMethod==='wallet'?'Yamu Wallet · Paid':t('cash')}</Text>}
 
       {['assigned','in_progress'].includes(trip.status) && <Button icon="navigation" secondary label={trip.status==='assigned'?t('navigatePickup'):t('navigateStop')} onPress={() => {
         const stop = trip.status === 'assigned' ? 'pickup' : 'dropoff';
@@ -327,8 +327,8 @@ function Driver() {
           const target = Math.max(1, platformCfg.dailyQuestTargetRides || 5);
           const bonus = platformCfg.dailyQuestBonusLkr ?? 0;
           return <View style={{padding:12,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,gap:6}}>
-            <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-              <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Daily Quest · Complete {target} rides{bonus>0?` (+LKR ${bonus})`:''}</Text>
+            <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}>
+              <Text style={[styles.body,{flex:1,fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Daily Quest · Complete {target} rides{bonus>0?` (+LKR ${bonus})`:''}</Text>
               <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold'}]}>{Math.min(todayEarnings.rides,target)} / {target}</Text>
             </View>
             <View style={{height:7,borderRadius:99,backgroundColor:palette['bg-surface-3'],overflow:'hidden'}}>

@@ -83,7 +83,7 @@ export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCo
   const [useOpenMap,setUseOpenMap]=useState(!googleMapsEnabled);
   useEffect(()=>{
     if(loaded||useOpenMap)return;
-    const timer=setTimeout(()=>{setTimedOut(true);setUseOpenMap(true);},12000);
+    const timer=setTimeout(()=>{setTimedOut(true);setUseOpenMap(true);},5000);
     return ()=>clearTimeout(timer);
   },[loaded,attempt,useOpenMap]);
   const motion=useMotion();

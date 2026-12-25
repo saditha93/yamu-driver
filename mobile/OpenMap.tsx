@@ -1,17 +1,25 @@
 import { useEffect, useMemo, useRef, type ComponentType } from 'react';
-import { View, Text } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { TurboModuleRegistry, View, Text } from 'react-native';
 import type { LatLng } from 'react-native-maps';
 import leaflet from './leaflet.generated.json';
 
-const MapWebView = WebView as unknown as ComponentType<{
+type WebViewProps = {
   ref?: unknown;
   originWhitelist?: string[];
   source: { html: string };
   style?: object;
   scrollEnabled?: boolean;
   onLoadEnd?: () => void;
-}>;
+};
+
+let MapWebView: ComponentType<WebViewProps> | null = null;
+try {
+  if (TurboModuleRegistry.get('RNCWebViewModule')) {
+    MapWebView = (require('react-native-webview') as { WebView: ComponentType<WebViewProps> }).WebView;
+  }
+} catch {
+  MapWebView = null;
+}
 
 type SurgeZone = { id: string; pickup: string; latitude: number; longitude: number; radiusKm: number; surgePercent: number };
 
@@ -103,6 +111,14 @@ window.__yamuDriverUpdate = function(state) {
     webRef.current?.injectJavaScript?.(`window.__yamuDriverUpdate && window.__yamuDriverUpdate(${payload}); true;`);
   }, [payload]);
 
+  if (!MapWebView) {
+    return (
+      <View style={{ height, borderRadius: 16, overflow: 'hidden', backgroundColor: '#F2ECE0', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <Text style={{ color: '#0F3D3E', fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold' }}>Map preview ready in release APK</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={{ height, borderRadius: 16, overflow: 'hidden', position: 'relative' }}>
       <MapWebView
@@ -115,7 +131,7 @@ window.__yamuDriverUpdate = function(state) {
           webRef.current?.injectJavaScript?.(`window.__yamuDriverUpdate && window.__yamuDriverUpdate(${payload}); true;`);
         }}
       />
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: 8, left: 8, backgroundColor: 'rgba(15,61,62,0.85)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
+      <View pointerEvents="none" style={{ position: 'absolute', bottom: 28, left: 10, backgroundColor: 'rgba(15,61,62,0.88)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
         <Text style={{ color: 'white', fontSize: 10, fontFamily: 'PlusJakartaSans_700Bold' }}>OpenMap · OSM</Text>
       </View>
     </View>
