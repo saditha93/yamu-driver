@@ -16,7 +16,7 @@ import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import Svg, {Circle} from 'react-native-svg';
-import { Alert, Linking, Modal, Pressable, Text, View } from 'react-native';
+import { Alert, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
 import {Shell} from './Shell';
@@ -102,6 +102,9 @@ function Driver() {
   const [check, setCheck] = useState<Check>();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [todayEarnings, setTodayEarnings] = useState<{ today: number; rides: number }>();
+  const [prefs, setPrefs] = useState<{ destinationLabel: string | null; acceptNextRide: boolean }>({ destinationLabel: null, acceptNextRide: false });
+  const [onMyWayOpen, setOnMyWayOpen] = useState(false);
+  const [destInput, setDestInput] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [stale, setStale] = useState(false);
   const [pin, setPin] = useState('');
@@ -126,17 +129,19 @@ function Driver() {
         }
       } else {
         const version = generation.current;
-        const [active, incoming, verification, totals] = await Promise.all([
+        const [active, incoming, verification, totals, savedPrefs] = await Promise.all([
           request<{ trip: Trip | null }>('trips/active', undefined, signal),
           request<Offer[]>('drivers/me/offers', undefined, signal).catch(() => null),
           request<Check>('drivers/me/verification', undefined, signal).catch(() => null),
           request<{ today: number; rides: number }>('earnings', undefined, signal).catch(() => null),
+          request<{ destinationLabel: string | null; acceptNextRide: boolean }>('drivers/me/preferences', undefined, signal).catch(() => null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip) apply(active.trip);
           setOffers(incoming ?? []);
           if (verification && version === generation.current) setCheck(verification);
           if (totals) setTodayEarnings(totals);
+          if (savedPrefs) setPrefs(savedPrefs);
           if (!active.trip && (!verification || !incoming)) throw new Error();
         }
       }
@@ -217,6 +222,22 @@ function Driver() {
           apply(await request<Trip>('trips/' + trip.id + '/start', { pin })); setPin('');
         })} />
       </>}
+      {trip.status==='in_progress' && <Pressable accessibilityRole="switch" accessibilityState={{checked:prefs.acceptNextRide}} disabled={busy||stale}
+        onPress={()=>void action(async()=>{
+          const next=await request<{destinationLabel:string|null;acceptNextRide:boolean}>('drivers/me/preferences',{acceptNextRide:!prefs.acceptNextRide});
+          setPrefs(next);
+        })}
+        style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,padding:12,borderRadius:14,
+          backgroundColor:prefs.acceptNextRide?'#E4F3EB':palette['bg-surface-2'],
+          borderWidth:1,borderColor:prefs.acceptNextRide?'#6EE7B7':palette.border,opacity:pressed?0.75:1})}>
+        <View style={{flex:1,gap:2}}>
+          <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Back-to-back next ride</Text>
+          <Text style={[styles.muted,{fontSize:12}]}>{prefs.acceptNextRide?'Ready to queue next offer near dropoff':'Paused until this ride ends'}</Text>
+        </View>
+        <View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:prefs.acceptNextRide?palette['brand-primary']:palette['bg-surface-3']}}>
+          <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:prefs.acceptNextRide?'white':palette.ink}}>{prefs.acceptNextRide?'ON':'OFF'}</Text>
+        </View>
+      </Pressable>}
       {trip.status==='in_progress' && (trip.completedStops??0)<(trip.mapDetails?.stops?.length??0) && <Button icon="check" label={'Complete stop '+((trip.completedStops??0)+1)} disabled={busy||stale} onPress={()=>void action(async()=>apply(await request<Trip>('trips/'+trip.id+'/stop-complete',{version:trip.version})))}/>}
       {trip.status === 'in_progress' && (trip.completedStops??0)>=(trip.mapDetails?.stops?.length??0) && <Button icon="receipt" label={t('finishRide')} disabled={busy || stale} onPress={()=>{setError('');setCashTripId(trip.id);}} />}
       {cashTripId===trip.id&&trip.status==='in_progress'&&<Modal transparent animationType="none" onRequestClose={()=>{if(!busy)setCashTripId(undefined);}}>
@@ -247,10 +268,16 @@ function Driver() {
       {!check ? <YamuLoader label="Checking verification…"/> : check.status!=='approved'&&
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
-      <DriverMap overlay={todayEarnings&&<View pointerEvents="none" style={{position:'absolute',top:12,left:12,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:13,paddingVertical:8,borderRadius:99,backgroundColor:'rgba(15,61,62,0.94)',borderWidth:1.5,borderColor:palette['brand-accent'],shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.22,elevation:4}}>
-        <Icon name="wallet" size={16} color={palette['brand-accent']}/>
-        <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:13}}>Today · {fare(todayEarnings.today)}</Text>
-      </View>}/>
+      <DriverMap overlay={<>
+        {todayEarnings&&<View pointerEvents="none" style={{position:'absolute',top:12,left:12,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:13,paddingVertical:8,borderRadius:99,backgroundColor:'rgba(15,61,62,0.94)',borderWidth:1.5,borderColor:palette['brand-accent'],shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.22,elevation:4}}>
+          <Icon name="wallet" size={16} color={palette['brand-accent']}/>
+          <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:13}}>Today · {fare(todayEarnings.today)}</Text>
+        </View>}
+        {!!prefs.destinationLabel&&<View pointerEvents="none" style={{position:'absolute',top:12,right:12,maxWidth:170,flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:11,paddingVertical:8,borderRadius:99,backgroundColor:'rgba(232,168,56,0.95)',shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.2,elevation:4}}>
+          <Icon name="navigation" size={14} color={palette.ink}/>
+          <Text numberOfLines={1} style={{color:palette.ink,fontFamily:'PlusJakartaSans_700Bold',fontSize:12}}>{prefs.destinationLabel}</Text>
+        </View>}
+      </>}/>
       <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:-18}]}>
         <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
@@ -280,6 +307,47 @@ function Driver() {
           </View>
         </View>}
         <LocationSharing/>
+        <Pressable accessibilityRole="button" disabled={busy||stale} onPress={()=>{setDestInput(prefs.destinationLabel??'');setOnMyWayOpen(true);}}
+          style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,padding:12,borderRadius:14,
+            backgroundColor:prefs.destinationLabel?'#FFF4DB':palette['bg-surface-2'],
+            borderWidth:1,borderColor:prefs.destinationLabel?'#F3C669':palette.border,opacity:pressed?0.75:1})}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}>
+            <Icon name="navigation" size={18} color={palette['brand-primary']}/>
+            <View style={{flex:1}}>
+              <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{prefs.destinationLabel?'On My Way · '+prefs.destinationLabel:'On My Way filter'}</Text>
+              <Text style={[styles.muted,{fontSize:12}]}>{prefs.destinationLabel?'Prioritizing rides heading toward your area':'Set a destination when heading home'}</Text>
+            </View>
+          </View>
+          <Text style={[styles.body,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{prefs.destinationLabel?'Edit':'Set'}</Text>
+        </Pressable>
+        {onMyWayOpen&&<Modal transparent animationType="none" onRequestClose={()=>{if(!busy)setOnMyWayOpen(false);}}>
+          <View style={{flex:1,backgroundColor:'rgba(11,63,54,.48)',justifyContent:'flex-end'}}>
+            <Reveal duration={260}><SafeAreaView accessibilityViewIsModal edges={['bottom']} style={{backgroundColor:palette['bg-surface'],borderTopLeftRadius:28,borderTopRightRadius:28,padding:18,gap:12}}>
+              <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+                <Text accessibilityRole="header" style={styles.heading}>On My Way destination</Text>
+                <Pressable accessibilityRole="button" disabled={busy} onPress={()=>setOnMyWayOpen(false)} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Icon name="close"/></Pressable>
+              </View>
+              <Text style={styles.muted}>Choose a town or enter your area to focus offers heading that way.</Text>
+              <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+                {['Colombo Fort','Kandy','Ella','Badulla','Galle'].map(city=><Pressable key={city} accessibilityRole="button" onPress={()=>setDestInput(city)}
+                  style={{paddingHorizontal:12,paddingVertical:8,borderRadius:99,backgroundColor:destInput===city?palette['brand-primary']:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
+                  <Text style={{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:destInput===city?'white':palette.ink}}>{city}</Text>
+                </Pressable>)}
+              </View>
+              <TextInput accessibilityLabel="Destination area" style={styles.input} placeholder="e.g. Dehiwala, Kandy Town" placeholderTextColor={palette['ink-secondary']} value={destInput} onChangeText={setDestInput} maxLength={80}/>
+              <View style={{flexDirection:'row',gap:8}}>
+                {!!prefs.destinationLabel&&<View style={{flex:1}}><Button secondary label="Clear" disabled={busy} onPress={()=>void action(async()=>{
+                  const next=await request<{destinationLabel:string|null;acceptNextRide:boolean}>('drivers/me/preferences',{destinationLabel:null});
+                  setPrefs(next);setOnMyWayOpen(false);
+                })}/></View>}
+                <View style={{flex:2}}><Button icon="check" label="Save destination" disabled={busy||destInput.trim().length<2} onPress={()=>void action(async()=>{
+                  const next=await request<{destinationLabel:string|null;acceptNextRide:boolean}>('drivers/me/preferences',{destinationLabel:destInput.trim()});
+                  setPrefs(next);setOnMyWayOpen(false);
+                })}/></View>
+              </View>
+            </SafeAreaView></Reveal>
+          </View>
+        </Modal>}
         <Text accessibilityRole="header" style={styles.heading}>{offers.length?t('incomingRides'):t('rideRequests')}</Text>
         {!offers.length&&<Text style={styles.muted}>{loaded?t('newRides'):t('checkingRides')}</Text>}
       </View></Reveal>
