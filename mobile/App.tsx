@@ -383,7 +383,16 @@ function Driver() {
       </Modal>}
       {trip.status==='arrived'&&<View style={[styles.card,{backgroundColor:palette['bg-surface-2']}]}><RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/><Text style={styles.heading}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?'Card':trip.paymentMethod==='lankaqr'?'LankaQR':trip.paymentMethod==='wallet'?'Yamu Wallet':t('cash')}</Text></View>}
       <Safety tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
-      {['assigned','arrived','in_progress'].includes(trip.status)&&<><TripChat key={'chat:'+trip.id} id={trip.id}/><TripSharing key={'share:'+trip.id} id={trip.id}/></>}
+      {['assigned','arrived','in_progress'].includes(trip.status)&&<>
+        <Button secondary icon="phone" label="Call rider (privacy-masked)" disabled={busy||stale} onPress={()=>void action(async()=>{
+          const res=await request<{dialNumber:string;note:string}>('trips/'+trip.id+'/call',{});
+          Alert.alert('Privacy-masked call',`${res.note}\n\nDial ${res.dialNumber}?`,[
+            {text:'Cancel',style:'cancel'},
+            {text:'Call',onPress:()=>void Linking.openURL('tel:'+res.dialNumber.replace(/[^+\d]/g,'')).catch(()=>{})},
+          ]);
+        })}/>
+        <TripChat key={'chat:'+trip.id} id={trip.id}/><TripSharing key={'share:'+trip.id} id={trip.id}/>
+      </>}
       <LocationSharing tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
       {['completed','cancelled'].includes(trip.status) && <Button icon="home" label={t('backOffers')} onPress={() => { ride.current = undefined; setTrip(undefined); setOffers([]); }} />}
     </View></> : <>

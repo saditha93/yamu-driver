@@ -2,7 +2,7 @@ import {useLanguage} from './Language';
 import {palette} from './HeritageAssets';
 import {RouteSummary,Tile,Reveal,HeritageBackdrop,Icon,YamuLoader} from './Design';
 import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, Share, Text, TextInput, View } from 'react-native';
 import { fare, request, type Trip } from './client';
 import { Button, CashReceipt, styles } from './Ui';
 
@@ -112,6 +112,7 @@ export function HistoryList() {
 
 type Finance={balance:{commissionMinor:number;discountMinor:number;paidMinor:number;netMinor:number;settledMinor:number;adjustedMinor:number;balanceMinor:number};entries:{id:string;kind:string;amountMinor:number;reference:string;createdAt:string}[]};
 type Daily={day:string;total:number;rides:number};
+type Monthly={days:(Daily&{commission:number;net:number})[];monthTotal:number;monthNet:number;monthRides:number;statementCsv:string};
 const dayLabel=new Intl.DateTimeFormat('en-LK',{weekday:'short',timeZone:'UTC'});
 type Totals = { today: number; week: number; total: number; rides: number; average: number | null; ratings: number };
 export function Earnings({standalone=false}:{standalone?:boolean}={}) {
@@ -119,6 +120,8 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
   const [data, setData] = useState<Totals>();
   const [finance,setFinance]=useState<Finance>();
   const [daily,setDaily]=useState<Daily[]>();
+  const [monthly,setMonthly]=useState<Monthly>();
+  const [range,setRange]=useState<'7d'|'30d'>('7d');
   const [open, setOpen] = useState(true);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -129,6 +132,7 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
     request<Finance>('finance',undefined,controller.signal).then(result=>{if(!controller.signal.aborted)setFinance(result);}).catch(()=>{if(!controller.signal.aborted)setFinance(undefined);});
     setDaily(undefined);
     request<Daily[]>('earnings/weekly',undefined,controller.signal).then(result=>{if(!controller.signal.aborted)setDaily(result);}).catch(()=>{});
+    request<Monthly>('earnings/monthly',undefined,controller.signal).then(result=>{if(!controller.signal.aborted)setMonthly(result);}).catch(()=>{});
     request<Totals>('earnings', undefined, controller.signal)
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
@@ -147,15 +151,39 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
         <Text style={[styles.body,{color:'white'}]}>Since Monday · {fare(data.week)}</Text>
         <Text style={[styles.muted,{color:'#F1F8F4'}]}>All time · {fare(data.total)} · {data.rides} rides</Text>
       </View></Reveal>
-      {daily&&<View style={styles.card}>
-        <Text style={styles.heading}>Weekly earnings (LKR)</Text>
-        <View style={{flexDirection:'row',gap:5,alignItems:'flex-end',height:125}}>
+      {(daily||monthly)&&<View style={styles.card}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <Text style={styles.heading}>{range==='7d'?'7-day earnings':'30-day earnings'}</Text>
+          <View style={{flexDirection:'row',backgroundColor:palette['bg-surface-2'],borderRadius:99,padding:3,borderWidth:1,borderColor:palette.border}}>
+            {(['7d','30d'] as const).map(r=><Pressable key={r} accessibilityRole="button" onPress={()=>setRange(r)}
+              style={{paddingHorizontal:10,paddingVertical:4,borderRadius:99,backgroundColor:range===r?palette['brand-primary']:'transparent'}}>
+              <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:range===r?'white':palette['ink-secondary']}}>{r.toUpperCase()}</Text>
+            </Pressable>)}
+          </View>
+        </View>
+        {range==='7d'&&daily ? <View style={{flexDirection:'row',gap:5,alignItems:'flex-end',height:125}}>
           {daily.map((day,index)=><View key={day.day} accessible accessibilityLabel={dayLabel.format(new Date(day.day))+' · '+fare(day.total)} style={{flex:1,alignItems:'center',gap:6}}>
             <View style={{width:'70%',height:Math.max(3,Math.round(91*day.total/Math.max(1,...daily.map(d=>d.total)))),borderRadius:5,backgroundColor:index===daily.length-1?palette['brand-accent']:palette['brand-primary']}}/>
             <Text style={[styles.muted,{fontSize:11}]}>{dayLabel.format(new Date(day.day))}</Text>
           </View>)}
           {Array.from({length:Math.max(0,7-daily.length)},(_,index)=><View key={'future-'+index} style={{flex:1,alignItems:'center',gap:6}}><View style={{width:'70%',height:3,borderRadius:5,backgroundColor:palette.border}}/><Text style={[styles.muted,{fontSize:11}]}>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][daily.length+index]}</Text></View>)}
-        </View>
+        </View> : monthly ? <View style={{gap:8}}>
+          <Text style={styles.muted}>30 days: {monthly.monthRides} rides · Gross {fare(monthly.monthTotal)} · Net {fare(monthly.monthNet)}</Text>
+          <View style={{flexDirection:'row',gap:2,alignItems:'flex-end',height:110}}>
+            {monthly.days.map((day,idx)=>{
+              const maxM=Math.max(1,...monthly.days.map(d=>d.total));
+              return <View key={day.day} style={{flex:1,height:Math.max(3,Math.round(95*day.total/maxM)),borderRadius:3,backgroundColor:idx===monthly.days.length-1?palette['brand-accent']:day.total>0?palette['brand-primary']:palette.border}}/>;
+            })}
+          </View>
+          <View style={{flexDirection:'row',justifyContent:'space-between'}}>
+            <Text style={[styles.muted,{fontSize:10}]}>{monthly.days[0]?.day.slice(5)}</Text>
+            <Text style={[styles.muted,{fontSize:10}]}>Today</Text>
+          </View>
+        </View> : null}
+        {monthly&&<Button secondary icon="receipt" label="Download / Share 30-day statement" onPress={()=>void Share.share({
+          title:'Yamu Driver 30-Day Earnings Statement',
+          message:`Yamu Driver Statement (Last 30 Days)\nRides: ${monthly.monthRides}\nGross: ${fare(monthly.monthTotal)}\nNet: ${fare(monthly.monthNet)}\n\n${monthly.statementCsv}`,
+        })}/>}
       </View>}
       <View style={styles.card}>
         <Text style={styles.heading}>{data.average == null ? 'No ratings yet' : '★ ' + data.average.toFixed(2) + '/5 · ' + data.ratings + ' ratings'}</Text>
