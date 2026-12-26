@@ -94,9 +94,9 @@ function OfferCard({ offer, disabled, respond }: {
         <View style={{flex:1}}><Button secondary label={t('back')} disabled={disabled} onPress={()=>setDeclining(false)}/></View>
         <View style={{flex:1}}><Button icon="close" secondary label={t('declineSkip')} disabled={disabled||!seconds} onPress={()=>respond('decline')}/></View>
       </View>
-    </View> : <View style={{flexDirection:'row',gap:10}}>
-      <View style={{flex:2}}><Button icon="close" secondary label={t('decline')} disabled={disabled || !seconds} onPress={() => setDeclining(true)} /></View>
-      <View style={{flex:3}}><PulseHalo active={!disabled && seconds > 0} color={palette['brand-accent']} radius={18}><Button icon="check" label={t('accept')} disabled={disabled || !seconds} onPress={() => respond('accept')} /></PulseHalo></View>
+    </View> : <View style={{flexDirection:'row',gap:8}}>
+      <View style={{flex:2.5}}><Button secondary label={t('decline')} disabled={disabled || !seconds} onPress={() => setDeclining(true)} /></View>
+      <View style={{flex:3.5}}><PulseHalo active={!disabled && seconds > 0} color={palette['brand-accent']} radius={18}><Button icon="check" label={t('accept')} disabled={disabled || !seconds} onPress={() => respond('accept')} /></PulseHalo></View>
     </View>}
     </View>
   </View></Reveal>;
@@ -357,6 +357,15 @@ function Driver() {
       {!check ? <YamuLoader label="Checking verification…"/> : check.status!=='approved'&&
         <Verification key={check.revision ?? 'new'} check={check} submitted={next => { generation.current++; setCheck(next); }} />}
       {check?.status === 'approved' && <>
+      {offers.length > 0 && offers.map(offer => <OfferCard key={offer.id} offer={offer} disabled={busy || stale}
+        respond={decision => void action(async () => {
+          const path = 'offers/' + offer.id + '/' + decision;
+          if (decision === 'accept') apply(await request<Trip>(path, {}));
+          else {
+            await request(path, {});
+            setOffers(current => current.filter(item => item.id !== offer.id));
+          }
+        })} />)}
       <DriverMap overlay={<View pointerEvents="none" style={{position:'absolute',top:12,left:12,right:12,flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:6}}>
         {todayEarnings&&<View style={{flexDirection:'row',alignItems:'center',gap:7,maxWidth:'100%',paddingHorizontal:12,paddingVertical:7,borderRadius:99,backgroundColor:'rgba(15,61,62,0.94)',borderWidth:1.5,borderColor:palette['brand-accent'],shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:3},shadowRadius:8,shadowOpacity:0.22,elevation:4}}>
           <Icon name="wallet" size={16} color={palette['brand-accent']}/>
@@ -476,15 +485,6 @@ function Driver() {
         <Text accessibilityRole="header" style={styles.heading}>{offers.length?t('incomingRides'):t('rideRequests')}</Text>
         {!offers.length&&<Text style={styles.muted}>{loaded?t('newRides'):t('checkingRides')}</Text>}
       </View></Reveal>
-      {offers.map(offer => <OfferCard key={offer.id} offer={offer} disabled={busy || stale}
-        respond={decision => void action(async () => {
-          const path = 'offers/' + offer.id + '/' + decision;
-          if (decision === 'accept') apply(await request<Trip>(path, {}));
-          else {
-            await request(path, {});
-            setOffers(current => current.filter(item => item.id !== offer.id));
-          }
-        })} />)}
       </>}
       <Safety/>
 

@@ -13,7 +13,6 @@ export async function setupOfferChannel(){
     N.setNotificationChannelAsync('ride-offers-v2',{
       name:'New ride offers',
       importance:N.AndroidImportance.MAX,
-      sound:'yamu_offer.wav',
       enableVibrate:true,
       vibrationPattern:[0,350,200,350,200,450],
       enableLights:true,
@@ -37,7 +36,7 @@ export function alertNewOffer(pickup: string, dropoff: string, fareLabel: string
     content: {
       title: `New ride · ${fareLabel}`,
       body: `${pickup} → ${dropoff}`,
-      sound: Platform.OS === 'android' ? 'yamu_offer.wav' : true,
+      sound: true,
       priority: N.AndroidNotificationPriority.MAX,
       ...(Platform.OS === 'android' ? { channelId: 'ride-offers-v2' } : {}),
     },
