@@ -29,7 +29,7 @@ function pickupTime(iso: string) {
   }) + ' · Sri Lanka';
 }
 
-type Offer = { originalFareMinor?:number;discountMinor?:number; categoryName?:string; pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number; paymentMethod?: Trip['paymentMethod']; mapDetails?:Trip['mapDetails'] };
+type Offer = { originalFareMinor?:number;discountMinor?:number; categoryName?:string; pickupAt?: string; expiresAt: string; serverTime?: string; id: string; pickup: string; dropoff: string; fareMinor: number; commissionBps?: number; paymentMethod?: Trip['paymentMethod']; mapDetails?:Trip['mapDetails'] };
 
 function OfferCard({ offer, disabled, respond }: {
   offer: Offer; disabled: boolean; respond: (decision: 'accept' | 'decline') => void;
@@ -46,31 +46,38 @@ function OfferCard({ offer, disabled, respond }: {
     return () => clearInterval(timer);
   }, [offer.expiresAt, offer.serverTime]);
   const circumference=2*Math.PI*25;
-  return <Reveal duration={260}><View style={styles.card}>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10}}>
+  const netMinor=Math.max(0,Math.round(offer.fareMinor*(1-(offer.commissionBps??1500)/10000)));
+  return <Reveal pop duration={320}><View style={[styles.card,{padding:0,overflow:'hidden',borderWidth:2,borderColor:palette['brand-accent'],shadowOpacity:0.18,elevation:6}]}>
+    <View style={{backgroundColor:palette['brand-primary'],padding:16,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
       <View style={{flex:1,gap:4}}>
         <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6}}>
-          <Text style={styles.heading}>{t('newOffer')}</Text>
-          {!!offer.categoryName&&<View style={{paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:palette['brand-accent-soft']}}><Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:11,color:palette['brand-primary']}}>{offer.categoryName}</Text></View>}
+          <View style={{paddingHorizontal:8,paddingVertical:3,borderRadius:99,backgroundColor:palette['brand-accent']}}>
+            <Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:10,color:palette.ink,letterSpacing:0.6}}>NEW RIDE</Text>
+          </View>
+          {!!offer.categoryName&&<View style={{paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:'rgba(255,255,255,0.16)'}}><Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:11,color:'white'}}>{offer.categoryName}</Text></View>}
+          <View style={{paddingHorizontal:8,paddingVertical:3,borderRadius:99,backgroundColor:'rgba(16,185,129,0.22)'}}>
+            <Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:11,color:'#A7F3D0'}}>{offer.paymentMethod==='wallet'?'Yamu Wallet':offer.paymentMethod==='card'?'Card':offer.paymentMethod==='lankaqr'?'LankaQR':t('cash')}</Text>
+          </View>
         </View>
-        <Text style={styles.title}>{fare(offer.fareMinor)}</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
-          <Text style={styles.muted}>{offer.paymentMethod==='wallet'?'Yamu Wallet':offer.paymentMethod==='card'?'Card':offer.paymentMethod==='lankaqr'?'LankaQR':t('cash')}</Text>
-          {offer.mapDetails?.meters!=null&&<Text style={[styles.muted,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>· {(offer.mapDetails.meters/1000).toFixed(1)} km</Text>}
-          {offer.mapDetails?.durationSeconds!=null&&<Text style={styles.muted}>· ~{Math.ceil(offer.mapDetails.durationSeconds/60)} min</Text>}
+        <Text style={{fontFamily:'Fraunces_800ExtraBold',fontSize:23,color:palette['brand-accent']}}>You earn ~{fare(netMinor)}</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,alignItems:'center'}}>
+          <Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:12,color:'rgba(255,255,255,0.88)'}}>Fare {fare(offer.fareMinor)}</Text>
+          {offer.mapDetails?.meters!=null&&<Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:12,color:'#A7F3D0'}}>· {(offer.mapDetails.meters/1000).toFixed(1)} km</Text>}
+          {offer.mapDetails?.durationSeconds!=null&&<Text style={{fontFamily:'PlusJakartaSans_500Medium',fontSize:12,color:'rgba(255,255,255,0.78)'}}>· ~{Math.ceil(offer.mapDetails.durationSeconds/60)} min</Text>}
         </View>
       </View>
       <View accessibilityLabel={seconds?seconds+' seconds to accept':'Offer expired'}
         style={{width:64,height:64,alignItems:'center',justifyContent:'center'}}>
         <Svg width={64} height={64} viewBox="0 0 60 60" style={{position:'absolute'}} accessible={false}>
-          <Circle cx={30} cy={30} r={25} fill="none" stroke={palette['bg-surface-3']} strokeWidth={5}/>
+          <Circle cx={30} cy={30} r={25} fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.22)" strokeWidth={5}/>
           <Circle cx={30} cy={30} r={25} fill="none" stroke={palette['brand-accent']} strokeWidth={5}
             strokeLinecap="round" strokeDasharray={circumference}
             strokeDashoffset={circumference*(1-Math.min(seconds/45,1))} rotation={-90} origin="30, 30"/>
         </Svg>
-        <Text style={styles.body}>{seconds}s</Text>
+        <Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:15,color:'white'}}>{seconds}s</Text>
       </View>
     </View>
+    <View style={{padding:16,gap:12}}>
     {offer.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(offer.pickupAt)}</Text>}
     <RouteSummary pickup={offer.pickup} dropoff={offer.dropoff}/>
     {!!offer.discountMinor&&<Text style={styles.body}>{t('originalFare')} {fare(offer.originalFareMinor??offer.fareMinor)} · {t('discount')} {fare(offer.discountMinor)}</Text>}
@@ -87,10 +94,11 @@ function OfferCard({ offer, disabled, respond }: {
         <View style={{flex:1}}><Button secondary label={t('back')} disabled={disabled} onPress={()=>setDeclining(false)}/></View>
         <View style={{flex:1}}><Button icon="close" secondary label={t('declineSkip')} disabled={disabled||!seconds} onPress={()=>respond('decline')}/></View>
       </View>
-    </View> : <View style={{flexDirection:'row',gap:8}}>
+    </View> : <View style={{flexDirection:'row',gap:10}}>
       <View style={{flex:2}}><Button icon="close" secondary label={t('decline')} disabled={disabled || !seconds} onPress={() => setDeclining(true)} /></View>
       <View style={{flex:3}}><PulseHalo active={!disabled && seconds > 0} color={palette['brand-accent']} radius={18}><Button icon="check" label={t('accept')} disabled={disabled || !seconds} onPress={() => respond('accept')} /></PulseHalo></View>
     </View>}
+    </View>
   </View></Reveal>;
 }
 
