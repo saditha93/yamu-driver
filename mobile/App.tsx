@@ -111,6 +111,7 @@ function Driver() {
     }
   }, [offers]);
   const [todayEarnings, setTodayEarnings] = useState<{ today: number; rides: number }>();
+  const [financeInfo, setFinanceInfo] = useState<{ balance?: { balanceMinor: number }; commissionLimitMinor?: number; ridesHidden?: boolean; commissionCard?: { id: string; brand: string; last4: string } | null }>();
   const [prefs, setPrefs] = useState<{ destinationLabel: string | null; acceptNextRide: boolean }>({ destinationLabel: null, acceptNextRide: false });
   const [platformCfg, setPlatformCfg] = useState<{ dailyQuestTargetRides: number; dailyQuestBonusLkr: number; docExpiryWarningDays: number; announcementBanner?: string }>({ dailyQuestTargetRides: 5, dailyQuestBonusLkr: 500, docExpiryWarningDays: 30 });
   const [zoneNames, setZoneNames] = useState<string[]>([]);
@@ -149,7 +150,7 @@ function Driver() {
         }
       } else {
         const version = generation.current;
-        const [active, incoming, verification, totals, savedPrefs, pubCfg, zones] = await Promise.all([
+        const [active, incoming, verification, totals, savedPrefs, pubCfg, zones, fin] = await Promise.all([
           request<{ trip: Trip | null }>('trips/active', undefined, signal),
           request<Offer[]>('drivers/me/offers', undefined, signal).catch(() => null),
           request<Check>('drivers/me/verification', undefined, signal).catch(() => null),
@@ -157,6 +158,7 @@ function Driver() {
           request<{ destinationLabel: string | null; acceptNextRide: boolean }>('drivers/me/preferences', undefined, signal).catch(() => null),
           request<{ dailyQuestTargetRides: number; dailyQuestBonusLkr: number; docExpiryWarningDays: number; announcementBanner?: string }>('config/public', undefined, signal).catch(() => null),
           request<{ pickup: string }[]>('drivers/me/zones', undefined, signal).catch(() => null),
+          request<{ balance?: { balanceMinor: number }; commissionLimitMinor?: number; ridesHidden?: boolean; commissionCard?: { id: string; brand: string; last4: string } | null }>('finance', undefined, signal).catch(() => null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip) apply(active.trip);
@@ -166,6 +168,7 @@ function Driver() {
           if (savedPrefs) setPrefs(savedPrefs);
           if (pubCfg) setPlatformCfg(pubCfg);
           if (zones?.length) setZoneNames([...new Set(zones.map(z => z.pickup))].slice(0, 8));
+          if (fin) setFinanceInfo(fin);
           if (!active.trip && (!verification || !incoming)) throw new Error();
         }
       }
@@ -366,6 +369,30 @@ function Driver() {
           {todayEarnings&&<Text style={[styles.muted,{fontSize:12}]}>{todayEarnings.rides} {todayEarnings.rides===1?'ride':'rides'}</Text>}
         </View>
         {!!platformCfg.announcementBanner&&<View style={{padding:10,borderRadius:12,backgroundColor:'#E0F2FE',borderWidth:1,borderColor:'#7DD3FC'}}><Text style={[styles.body,{fontSize:13,color:'#0C4A6E'}]}>{platformCfg.announcementBanner}</Text></View>}
+        {financeInfo?.ridesHidden ? <View style={{padding:14,borderRadius:16,backgroundColor:'#FEF2F2',borderWidth:1.5,borderColor:'#FCA5A5',gap:8}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+            <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:'#991B1B',flex:1}]}>Rides hidden · Commission due</Text>
+            <View style={{paddingHorizontal:8,paddingVertical:3,borderRadius:99,backgroundColor:'#FEE2E2'}}>
+              <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:'#B91C1C'}}>{fare(financeInfo.balance?.balanceMinor??0)}</Text>
+            </View>
+          </View>
+          <Text style={[styles.muted,{fontSize:12,color:'#7F1D1D'}]}>Your unpaid commission reached the {fare(financeInfo.commissionLimitMinor??0)} limit. Incoming ride requests are hidden until you settle.</Text>
+          {financeInfo.commissionCard ? <Button icon="wallet" label={`Pay ${fare(financeInfo.balance?.balanceMinor??0)} (${financeInfo.commissionCard.brand} ••${financeInfo.commissionCard.last4})`} disabled={busy||stale} onPress={()=>void action(async()=>{
+            const updated=await request<typeof financeInfo>('finance/settle-card',{});
+            if(updated)setFinanceInfo(updated);
+          })}/> : <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#991B1B'}]}>Add a Commission Card in Profile to pay instantly, or settle with Yamu office.</Text>}
+        </View> : (financeInfo?.balance?.balanceMinor??0)>0&&(financeInfo?.commissionLimitMinor??0)>0&&<View style={{padding:11,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <View style={{flex:1}}>
+            <Text style={[styles.body,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Commission due · {fare(financeInfo?.balance?.balanceMinor??0)}</Text>
+            <Text style={[styles.muted,{fontSize:11}]}>Limit {fare(financeInfo?.commissionLimitMinor??0)} before rides pause</Text>
+          </View>
+          {financeInfo?.commissionCard&&<Pressable accessibilityRole="button" disabled={busy||stale} onPress={()=>void action(async()=>{
+            const updated=await request<typeof financeInfo>('finance/settle-card',{});
+            if(updated)setFinanceInfo(updated);
+          })} style={({pressed})=>({paddingHorizontal:10,paddingVertical:6,borderRadius:99,backgroundColor:palette['brand-primary'],opacity:pressed||busy?0.7:1})}>
+            <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:'white'}}>Pay now</Text>
+          </Pressable>}
+        </View>}
         {(() => {
           const warnDays = platformCfg.docExpiryWarningDays || 30;
           const soon = [
