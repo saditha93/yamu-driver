@@ -16,7 +16,7 @@ import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import Svg, {Circle} from 'react-native-svg';
-import { Alert, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
 import {Shell} from './Shell';
@@ -55,7 +55,7 @@ function OfferCard({ offer, disabled, respond }: {
         </View>
         <Text style={styles.title}>{fare(offer.fareMinor)}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
-          <Text style={styles.muted}>{offer.paymentMethod==='wallet'?'Yamu Wallet':offer.paymentMethod==='card'?'Card':t('cash')}</Text>
+          <Text style={styles.muted}>{offer.paymentMethod==='wallet'?'Yamu Wallet':offer.paymentMethod==='card'?'Card':offer.paymentMethod==='lankaqr'?'LankaQR':t('cash')}</Text>
           {offer.mapDetails?.meters!=null&&<Text style={[styles.muted,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>· {(offer.mapDetails.meters/1000).toFixed(1)} km</Text>}
           {offer.mapDetails?.durationSeconds!=null&&<Text style={styles.muted}>· ~{Math.ceil(offer.mapDetails.durationSeconds/60)} min</Text>}
         </View>
@@ -120,6 +120,7 @@ function Driver() {
   const [stale, setStale] = useState(false);
   const [pin, setPin] = useState('');
   const [cashTripId,setCashTripId]=useState<string>();
+  const [lankaQr,setLankaQr]=useState<{tripId:string;reference:string;amountMinor:number;qrImageBase64:string}>();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState('');
@@ -215,7 +216,30 @@ function Driver() {
       {trip.guestName && <Text style={styles.body}>{t('guest')} · {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
 
-      {trip.status === 'completed' ? <CashReceipt trip={trip} /> : trip.status!=='arrived'&&<Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?`Card · ${trip.paymentStatus==='paid'?'Paid':'Pending'}`:trip.paymentMethod==='wallet'?'Yamu Wallet · Paid':t('cash')}</Text>}
+      {trip.status === 'completed' ? <CashReceipt trip={trip} /> : trip.status!=='arrived'&&<Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?`Card · ${trip.paymentStatus==='paid'?'Paid':'Pending'}`:trip.paymentMethod==='lankaqr'?`LankaQR · ${trip.paymentStatus==='paid'?'Paid':'Scan to pay'}`:trip.paymentMethod==='wallet'?'Yamu Wallet · Paid':t('cash')}</Text>}
+      {trip.paymentMethod==='lankaqr'&&['arrived','in_progress'].includes(trip.status)&&<View style={{padding:13,borderRadius:15,backgroundColor:trip.paymentStatus==='paid'?'#E4F3EB':palette['bg-surface-2'],borderWidth:1,borderColor:trip.paymentStatus==='paid'?'#6EE7B7':palette.border,gap:8}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>LankaQR Payment</Text>
+          <View style={{paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:trip.paymentStatus==='paid'?'#D1FAE5':palette['brand-accent-soft']}}>
+            <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:trip.paymentStatus==='paid'?'#047857':'#92400E'}}>{trip.paymentStatus==='paid'?'Paid':'Pending'}</Text>
+          </View>
+        </View>
+        {trip.paymentStatus!=='paid'&&<>
+          {lankaQr?.tripId===trip.id ? <View style={{alignItems:'center',gap:6,paddingVertical:6}}>
+            <Image source={{uri:'data:image/png;base64,'+lankaQr.qrImageBase64}} style={{width:210,height:210,borderRadius:12,backgroundColor:'white'}} resizeMode="contain"/>
+            <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{fare(lankaQr.amountMinor)}</Text>
+            <Text style={[styles.muted,{fontSize:11}]}>Let rider scan with any Sri Lankan bank app · Ref {lankaQr.reference}</Text>
+          </View> : <Button secondary icon="qr" label="Show LankaQR for rider" disabled={busy||stale} onPress={()=>void action(async()=>{
+            const qr=await request<{reference:string;amountMinor:number;qrImageBase64:string}>('payments/trips/'+trip.id+'/lankaqr',{});
+            setLankaQr({tripId:trip.id,reference:qr.reference,amountMinor:qr.amountMinor,qrImageBase64:qr.qrImageBase64});
+          })}/>}
+          <Button icon="check" label="Confirm LankaQR received" disabled={busy||stale} onPress={()=>void action(async()=>{
+            await request('payments/trips/'+trip.id+'/lankaqr/confirm',{});
+            apply(await request<Trip>('trips/'+trip.id));
+            setLankaQr(undefined);
+          })}/>
+        </>}
+      </View>}
 
       {['assigned','in_progress'].includes(trip.status) && <Button icon="navigation" secondary label={trip.status==='assigned'?t('navigatePickup'):t('navigateStop')} onPress={() => {
         const stop = trip.status === 'assigned' ? 'pickup' : 'dropoff';
@@ -295,7 +319,7 @@ function Driver() {
         <View style={{flex:1,backgroundColor:'rgba(11,63,54,.48)',justifyContent:'flex-end'}}>
           <Reveal pop duration={320}><SafeAreaView accessibilityViewIsModal edges={['bottom']} style={{backgroundColor:palette['bg-surface'],borderTopLeftRadius:28,borderTopRightRadius:28,padding:18,gap:12}}>
             <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}>
-              <Text accessibilityRole="header" style={[styles.heading,{flex:1}]}>{trip.paymentMethod==='card'?'Confirm Card ride':trip.paymentMethod==='wallet'?'Confirm Yamu Wallet ride':t('collectCash')}</Text>
+              <Text accessibilityRole="header" style={[styles.heading,{flex:1}]}>{trip.paymentMethod==='card'?'Confirm Card ride':trip.paymentMethod==='lankaqr'?'Confirm LankaQR ride':trip.paymentMethod==='wallet'?'Confirm Yamu Wallet ride':t('collectCash')}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={t('back')} disabled={busy} onPress={()=>setCashTripId(undefined)}
                 style={{width:44,height:44,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:palette['bg-surface-3']}}>
                 <Icon name="close"/>
@@ -303,16 +327,17 @@ function Driver() {
             </View>
             <Text style={[styles.title,{textAlign:'center'}]}>{fare(trip.fareMinor)}</Text>
             {trip.paymentMethod==='card'&&<Text style={[styles.muted,{textAlign:'center'}]}>{trip.paymentStatus==='paid'?'Settled online by Card — do not collect cash.':'Rider pays online by Card.'}</Text>}
+            {trip.paymentMethod==='lankaqr'&&<Text style={[styles.muted,{textAlign:'center'}]}>{trip.paymentStatus==='paid'?'Settled via LankaQR — do not collect cash.':'Confirm rider LankaQR bank slip before finishing.'}</Text>}
             {trip.paymentMethod==='wallet'&&<Text style={[styles.muted,{textAlign:'center'}]}>Paid via Yamu Wallet — do not collect cash.</Text>}
             {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-            <Button icon={trip.paymentMethod==='card'?'check':'cash'} label={trip.paymentMethod==='card'?'Complete card ride':t('cashConfirm')} disabled={busy||stale} onPress={()=>void action(async()=>{
+            <Button icon={trip.paymentMethod==='card'||trip.paymentMethod==='lankaqr'||trip.paymentMethod==='wallet'?'check':'cash'} label={trip.paymentMethod==='card'?'Complete card ride':trip.paymentMethod==='lankaqr'?'Complete LankaQR ride':trip.paymentMethod==='wallet'?'Complete wallet ride':t('cashConfirm')} disabled={busy||stale} onPress={()=>void action(async()=>{
               apply(await request<Trip>('trips/'+trip.id+'/complete',{}));
               setCashTripId(undefined);
             })}/>
           </SafeAreaView></Reveal>
         </View>
       </Modal>}
-      {trip.status==='arrived'&&<View style={[styles.card,{backgroundColor:palette['bg-surface-2']}]}><RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/><Text style={styles.heading}>{fare(trip.fareMinor)} · {t('cash')}</Text></View>}
+      {trip.status==='arrived'&&<View style={[styles.card,{backgroundColor:palette['bg-surface-2']}]}><RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/><Text style={styles.heading}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?'Card':trip.paymentMethod==='lankaqr'?'LankaQR':trip.paymentMethod==='wallet'?'Yamu Wallet':t('cash')}</Text></View>}
       <Safety tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
       {['assigned','arrived','in_progress'].includes(trip.status)&&<><TripChat key={'chat:'+trip.id} id={trip.id}/><TripSharing key={'share:'+trip.id} id={trip.id}/></>}
       <LocationSharing tripId={['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
