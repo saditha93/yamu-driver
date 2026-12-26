@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ComponentType } from 'react';
-import { TurboModuleRegistry, View, Text } from 'react-native';
+import { Image, TurboModuleRegistry, View } from 'react-native';
 import type { LatLng } from 'react-native-maps';
 import leaflet from './leaflet.generated.json';
 
@@ -56,7 +56,7 @@ html,body,#map{margin:0;padding:0;width:100%;height:100%;background:#E9F0EC;}
 <script>${leaflet.js}</script>
 <script>
 const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([${center.latitude}, ${center.longitude}], 14);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
 const layer = L.layerGroup().addTo(map);
 window.__yamuDriverUpdate = function(state) {
   layer.clearLayers();
@@ -112,9 +112,36 @@ window.__yamuDriverUpdate = function(state) {
   }, [payload]);
 
   if (!MapWebView) {
+    const pt = driver ?? pickup ?? center;
+    const z = 14;
+    const n = Math.pow(2, z);
+    const latRad = (pt.latitude * Math.PI) / 180;
+    const fx = ((pt.longitude + 180) / 360) * n;
+    const fy = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+    const cx = Math.floor(fx);
+    const cy = Math.floor(fy);
+    const tileSz = 256;
+    const rows = [-1, 0, 1];
     return (
-      <View style={{ height, borderRadius: 16, overflow: 'hidden', backgroundColor: '#F2ECE0', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-        <Text style={{ color: '#0F3D3E', fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold' }}>Map preview ready in release APK</Text>
+      <View style={{ height, borderRadius: 16, overflow: 'hidden', backgroundColor: '#E9F0EC', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+        <View style={{ width: tileSz * 3, height: tileSz * 3, flexDirection: 'column' }}>
+          {rows.map(dy => (
+            <View key={dy} style={{ flexDirection: 'row', width: tileSz * 3, height: tileSz }}>
+              {rows.map(dx => (
+                <Image
+                  key={dx}
+                  source={{ uri: `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${cy + dy}/${cx + dx}` }}
+                  style={{ width: tileSz, height: tileSz }}
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+        <View pointerEvents="none" style={{ position: 'absolute', width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(15,61,62,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#0F3D3E', borderWidth: 3, borderColor: '#E8A838', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' }} />
+          </View>
+        </View>
       </View>
     );
   }

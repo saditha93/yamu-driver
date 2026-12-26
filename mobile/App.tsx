@@ -16,11 +16,44 @@ import { Verification, type Check } from './Verification';
 import { LocationSharing } from './LocationSharing';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import Svg, {Circle} from 'react-native-svg';
-import { Alert, Image, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, Easing, Image, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
 import {Shell} from './Shell';
 import {Button,CashReceipt,notifySync,styles,useForegroundRefresh} from './Ui';
+
+function AnimatedQuestBar({ percent, complete }: { percent: number; complete: boolean }) {
+  const fill = useRef(new Animated.Value(0)).current;
+  const shimmer = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(fill, {
+      toValue: Math.max(0, Math.min(100, percent)),
+      duration: 750,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [percent, fill]);
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmer, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.delay(450),
+        Animated.timing(shimmer, { toValue: 0, duration: 0, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [shimmer]);
+  const widthPct = fill.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] });
+  const sheenX = shimmer.interpolate({ inputRange: [0, 1], outputRange: [-90, 320] });
+  return (
+    <View style={{ height: 8, borderRadius: 99, backgroundColor: palette['bg-surface-3'], overflow: 'hidden' }}>
+      <Animated.View style={{ width: widthPct, height: 8, borderRadius: 99, backgroundColor: complete ? '#10B981' : palette['brand-accent'], overflow: 'hidden' }}>
+        <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, width: 64, backgroundColor: 'rgba(255,255,255,0.42)', transform: [{ translateX: sheenX }] }} />
+      </Animated.View>
+    </View>
+  );
+}
 
 function pickupTime(iso: string) {
   return new Date(iso).toLocaleString('en-GB', {
@@ -435,9 +468,7 @@ function Driver() {
               <Text numberOfLines={1} style={[styles.muted,{flex:1,minWidth:0,fontSize:12}]}>Complete {target} rides today</Text>
               {bonus>0&&<Text numberOfLines={1} style={{flexShrink:0,fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:todayEarnings.rides>=target?'#047857':'#92400E'}}>+LKR {bonus} bonus</Text>}
             </View>
-            <View style={{height:7,borderRadius:99,backgroundColor:palette['bg-surface-3'],overflow:'hidden'}}>
-              <View style={{width:`${Math.min(100,Math.round((todayEarnings.rides/target)*100))}%`,height:7,borderRadius:99,backgroundColor:todayEarnings.rides>=target?'#10B981':palette['brand-accent']}}/>
-            </View>
+            <AnimatedQuestBar percent={Math.min(100,Math.round((todayEarnings.rides/target)*100))} complete={todayEarnings.rides>=target}/>
           </View>;
         })()}
         <LocationSharing/>
