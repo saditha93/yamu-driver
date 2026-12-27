@@ -98,7 +98,13 @@ export function HistoryList() {
     <Text style={styles.heading}>{t('yourRides')}</Text>
     {busy ? <YamuLoader compact label={t('loadingRides')}/> : failed ?
       <Button secondary label={t('retryHistory')} onPress={() => setQuery({...query})}/> :
-      items.length ? items.map(item=><Record key={item.id} item={item}/>) : <Text style={styles.muted}>{t('noHistory')}</Text>}
+      items.length ? items.map(item=><Record key={item.id} item={item}/>) : <View style={[styles.card,{alignItems:'center',paddingVertical:22,gap:6}]}>
+        <View style={{width:44,height:44,borderRadius:22,backgroundColor:palette['bg-surface-2'],alignItems:'center',justifyContent:'center'}}>
+          <Icon name="route" size={20} color={palette['brand-primary']}/>
+        </View>
+        <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{t('noHistory')}</Text>
+        <Text style={[styles.muted,{fontSize:12,textAlign:'center'}]}>Completed and cancelled trips will appear here with receipts.</Text>
+      </View>}
     {(query.cursors.length>1||next)&&<View style={{gap:8}}>
       {query.cursors.length>1&&<Button secondary label={t('newerRides')} disabled={busy} onPress={()=>{
         setBusy(true);setQuery({cursors:query.cursors.slice(0,-1)});
@@ -141,15 +147,30 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
   return <>
     {!standalone&&<Tile icon="wallet" title={open?'Earnings overview':'Earnings & ratings'} subtitle="Cash fares and driver performance" onPress={()=>setOpen(v=>!v)}/>}
     {open && (data ? <>
-      <Reveal><View style={{padding:18,borderRadius:22,overflow:'hidden',backgroundColor:palette['brand-primary'],gap:7}}>
+      <Reveal><View style={{padding:18,borderRadius:22,overflow:'hidden',backgroundColor:palette['brand-primary'],gap:12}}>
         <HeritageBackdrop/>
-        <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-          <Icon name="cash" color={palette['brand-accent']}/>
-          <Text style={[styles.body,{color:'white',flex:1}]}>Today · Cash collected</Text>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+            <Icon name="cash" color={palette['brand-accent']}/>
+            <Text style={[styles.body,{color:'#D9EFE9',fontSize:13}]}>Today · Cash collected</Text>
+          </View>
+          <View style={{paddingHorizontal:10,paddingVertical:4,borderRadius:99,backgroundColor:'rgba(255,255,255,0.14)'}}>
+            <Text style={{color:palette['brand-accent'],fontSize:12,fontFamily:'PlusJakartaSans_700Bold'}}>
+              {data.average == null ? '★ New driver' : `★ ${data.average.toFixed(1)} (${data.ratings})`}
+            </Text>
+          </View>
         </View>
-        <Text style={[styles.title,{color:'white'}]}>{fare(data.today)}</Text>
-        <Text style={[styles.body,{color:'white'}]}>Since Monday · {fare(data.week)}</Text>
-        <Text style={[styles.muted,{color:'#F1F8F4'}]}>All time · {fare(data.total)} · {data.rides} rides</Text>
+        <Text style={[styles.title,{color:'white',fontSize:30}]}>{fare(data.today)}</Text>
+        <View style={{flexDirection:'row',gap:8}}>
+          <View style={{flex:1,backgroundColor:'rgba(255,255,255,0.12)',borderRadius:14,padding:10,gap:2}}>
+            <Text style={{color:'#CFE8E2',fontSize:11}}>Since Monday</Text>
+            <Text style={{color:'white',fontSize:15,fontFamily:'PlusJakartaSans_700Bold'}}>{fare(data.week)}</Text>
+          </View>
+          <View style={{flex:1,backgroundColor:'rgba(255,255,255,0.12)',borderRadius:14,padding:10,gap:2}}>
+            <Text style={{color:'#CFE8E2',fontSize:11}}>All time · {data.rides} rides</Text>
+            <Text style={{color:'white',fontSize:15,fontFamily:'PlusJakartaSans_700Bold'}}>{fare(data.total)}</Text>
+          </View>
+        </View>
       </View></Reveal>
       {(daily||monthly)&&<View style={styles.card}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
@@ -185,22 +206,61 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
           message:`Yamu Driver Statement (Last 30 Days)\nRides: ${monthly.monthRides}\nGross: ${fare(monthly.monthTotal)}\nNet: ${fare(monthly.monthNet)}\n\n${monthly.statementCsv}`,
         })}/>}
       </View>}
-      <View style={styles.card}>
-        <Text style={styles.heading}>{data.average == null ? 'No ratings yet' : '★ ' + data.average.toFixed(2) + '/5 · ' + data.ratings + ' ratings'}</Text>
-        {finance ? <>
+      <View style={[styles.card,{gap:14}]}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
           <Text style={styles.heading}>{t('commissionBalance')}</Text>
-          <Text style={styles.body}>{t('platformCredit')} · {fare(finance.balance.discountMinor)}</Text>
-          <Text style={styles.body}>Platform paid · {fare(finance.balance.paidMinor)}</Text>
-          <Text style={styles.body}>Commission · {fare(finance.balance.commissionMinor)}</Text>
-          <Text style={styles.body}>Net earnings · {fare(finance.balance.netMinor)}</Text>
-          <Text style={styles.body}>Settled · {fare(finance.balance.settledMinor)}</Text>
-          <Text style={styles.body}>Adjustments · {fare(finance.balance.adjustedMinor)}</Text>
-          <Text style={styles.heading}>{finance.balance.balanceMinor<0?t('platformOwes'):'Outstanding'} · {fare(Math.abs(finance.balance.balanceMinor))}</Text>
-          <Text style={styles.heading}>{t('settlementHistory')}</Text>
-          {finance.entries.map(e=><View key={e.id}><Text style={styles.body}>{e.kind==='settlement'?'Settlement':e.kind==='payout'?'Platform payout':'Adjustment'} · {fare(e.amountMinor)}</Text><Text style={styles.muted}>{e.reference} · {new Date(e.createdAt).toLocaleDateString()}</Text><Text selectable style={styles.muted}>Receipt {e.id.slice(0,12).toUpperCase()}</Text></View>)}
+          <View style={{paddingHorizontal:10,paddingVertical:4,borderRadius:99,backgroundColor:palette['bg-surface-2']}}>
+            <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>SLST (LKR)</Text>
+          </View>
+        </View>
+        {finance ? <>
+          <View style={{
+            padding:14,borderRadius:16,borderWidth:1.5,
+            borderColor:finance.balance.balanceMinor>0?'#F59E0B':'#10B981',
+            backgroundColor:finance.balance.balanceMinor>0?'#FEF3C7':'#E4F3EB',
+            flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,
+          }}>
+            <View style={{flex:1,gap:2}}>
+              <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:finance.balance.balanceMinor>0?'#92400E':'#065F46'}}>
+                {finance.balance.balanceMinor<0?t('platformOwes'):finance.balance.balanceMinor>0?'Outstanding commission':'All clear · No dues'}
+              </Text>
+              <Text style={{fontSize:11,color:finance.balance.balanceMinor>0?'#78350F':'#047857'}}>
+                {finance.balance.balanceMinor>0?'Settle via registered card in Profile':'Eligible for all nearby rides'}
+              </Text>
+            </View>
+            <Text style={[styles.heading,{fontSize:20,color:finance.balance.balanceMinor>0?'#92400E':'#065F46'}]}>
+              {fare(Math.abs(finance.balance.balanceMinor))}
+            </Text>
+          </View>
+
+          <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:9}}>
+            {([
+              ['Net earnings',finance.balance.netMinor,'#0F766E'],
+              ['Commission',finance.balance.commissionMinor,'#B45309'],
+              ['Platform paid',finance.balance.paidMinor,'#0F3D3E'],
+              [t('platformCredit'),finance.balance.discountMinor,'#0284C7'],
+              ['Settled',finance.balance.settledMinor,'#065F46'],
+              ['Adjustments',finance.balance.adjustedMinor,'#526666'],
+            ] as const).map(([label,val,color])=><View key={label} style={{width:'48.5%',backgroundColor:palette['bg-surface-2'],borderRadius:14,paddingHorizontal:12,paddingVertical:10,borderWidth:1,borderColor:palette.border,gap:3}}>
+              <Text numberOfLines={1} style={[styles.muted,{fontSize:11}]}>{label}</Text>
+              <Text style={{fontSize:15,fontFamily:'PlusJakartaSans_700Bold',color}}>{fare(val)}</Text>
+            </View>)}
+          </View>
+
+          <View style={{gap:8,paddingTop:4,borderTopWidth:1,borderTopColor:palette.border}}>
+            <Text style={[styles.body,{fontSize:14,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{t('settlementHistory')}</Text>
+            {finance.entries.length ? finance.entries.map(e=><View key={e.id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,paddingVertical:8,paddingHorizontal:11,borderRadius:12,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
+              <View style={{flex:1,minWidth:0,gap:2}}>
+                <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold'}]}>{e.kind==='settlement'?'Settlement':e.kind==='payout'?'Platform payout':'Adjustment'}</Text>
+                <Text numberOfLines={1} style={[styles.muted,{fontSize:11}]}>{e.reference} · {new Date(e.createdAt).toLocaleDateString()}</Text>
+                <Text selectable style={[styles.muted,{fontSize:10}]}>#{e.id.slice(0,12).toUpperCase()}</Text>
+              </View>
+              <Text style={{fontSize:14,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>{fare(e.amountMinor)}</Text>
+            </View>) : <Text style={[styles.muted,{fontSize:12}]}>No settlements or adjustments recorded yet.</Text>}
+          </View>
         </> : <Text style={styles.muted}>Commission details unavailable. Reopen earnings to refresh.</Text>}
-        <Text style={styles.muted}>Gross cash fares use Sri Lanka time.</Text>
+        <Text style={[styles.muted,{fontSize:11}]}>Gross cash fares use Sri Lanka Standard Time (SLST).</Text>
       </View>
-      </> : <View style={styles.card}><Text style={styles.muted}>{failed ? 'Reopen earnings to retry.' : 'Loading earnings…'}</Text></View>)}
+      </> : <View style={styles.card}>{failed ? <Text style={styles.muted}>Reopen earnings to retry.</Text> : <YamuLoader compact label="Loading earnings…"/>}</View>)}
   </>;
 }
