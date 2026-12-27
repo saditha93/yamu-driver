@@ -1,3 +1,4 @@
+import {localized as screenText} from './Language';
 import {categoryAccents,palette,vehicleSprites} from './HeritageAssets';
 import {SvgXml} from 'react-native-svg';
 import {MapLoading,useMotion} from './Design';
@@ -5,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {useLanguage} from './Language';
 import { Platform, View, Pressable, Text } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
-import { OpenMap } from './OpenMap';
+
 
 export function decodeRoute(value?:string):LatLng[]|undefined{
   if(!value)return;
@@ -70,22 +71,22 @@ function mapCategory(code?:string):keyof typeof vehicleSprites {
 
 export const googleMapsEnabled = Platform.OS === 'android' && process.env.EXPO_PUBLIC_GOOGLE_MAPS === '1';
 export type SurgeZone = { id: string; pickup: string; latitude: number; longitude: number; radiusKm: number; surgePercent: number };
-export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCode,heading,stops=[],route,choose,follow=false,fit=false,height=305}: {
+export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCode,heading,stops=[],route,choose,follow=false,fit=false,height=305,mapType='standard',onToggleMapType}: {
   stops?:LatLng[]; route?:LatLng[]; center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
   surgeZones?:SurgeZone[]; categoryCode?:string; heading?:number; height?:number;
   choose?:(point:LatLng)=>void; follow?:boolean; fit?:boolean;
+  mapType?:'standard'|'hybrid'; onToggleMapType?:()=>void;
 }) {
   const map=useRef<MapView>(null);
   const [loaded,setLoaded]=useState(false);
   const {t}=useLanguage();
   const [attempt,retry]=useState(0);
   const [timedOut,setTimedOut]=useState(false);
-  const [useOpenMap,setUseOpenMap]=useState(!googleMapsEnabled);
   useEffect(()=>{
-    if(loaded||useOpenMap)return;
-    const timer=setTimeout(()=>{setTimedOut(true);setUseOpenMap(true);},5000);
+    if(loaded||!googleMapsEnabled)return;
+    const timer=setTimeout(()=>setTimedOut(true),8000);
     return ()=>clearTimeout(timer);
-  },[loaded,attempt,useOpenMap]);
+  },[loaded,attempt]);
   const motion=useMotion();
   const [phase,setPhase]=useState(0);
   const category=mapCategory(categoryCode);
@@ -106,17 +107,16 @@ export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCo
   useEffect(()=>{
     if(follow && driver) map.current?.animateCamera({center:driver});
   },[follow,driver?.latitude,driver?.longitude]);
-  const fitRoute=()=>{if(fit&&pickup&&dropoff)map.current?.fitToCoordinates([pickup,...stops,dropoff],{edgePadding:{top:45,bottom:45,left:45,right:45},animated:false});};
-  useEffect(()=>{fitRoute();},[fit,pickup?.latitude,pickup?.longitude,dropoff?.latitude,dropoff?.longitude,JSON.stringify(stops)]);
-  if(!googleMapsEnabled || useOpenMap) {
-    return <OpenMap center={center} pickup={pickup} dropoff={dropoff} driver={driver} surgeZones={surgeZones}
-      stops={stops} route={route} follow={follow} fit={fit} height={height}/>;
-  }
-  return <View style={{height,borderRadius:16,overflow:'hidden',position:'relative'}}>
+  const fitRoute=()=>{if(fit&&pickup&&dropoff)map.current?.fitToCoordinates([...stablePoints,pickup,...stops,dropoff],{edgePadding:{top:45,bottom:45,left:45,right:45},animated:false});};
+  useEffect(()=>{fitRoute();},[fit,stablePoints,pickup?.latitude,pickup?.longitude,dropoff?.latitude,dropoff?.longitude,JSON.stringify(stops)]);
+  if(!googleMapsEnabled)return <View style={{height,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:palette['bg-surface-2']}}>
+    <Text style={{color:palette['brand-primary']}}>{t('mapsOff')}</Text>
+  </View>;
+  return <View style={{height,borderRadius:22,overflow:'hidden',position:'relative'}}>
     <MapView key={attempt} ref={map} provider={PROVIDER_GOOGLE} style={{flex:1}}
       initialRegion={{...center,latitudeDelta:0.04,longitudeDelta:0.04}}
       onMapReady={()=>{fitRoute();setLoaded(true);}} onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}
-      mapType="standard" accessibilityLabel="Google Maps">
+      mapType={mapType} accessibilityLabel="Google Maps">
       {points.length>1&&<>
         <Polyline coordinates={points} strokeColor={accent+'57'} strokeWidth={16} zIndex={1} lineCap="round" lineJoin="round"/>
         <Polyline coordinates={points} strokeColor={palette['map-route']} strokeWidth={6.5} zIndex={2} lineCap="round" lineJoin="round"/>
@@ -128,14 +128,18 @@ export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCo
           fillColor={high?'rgba(239,68,68,0.22)':'rgba(232,168,56,0.22)'}
           strokeColor={high?'rgba(239,68,68,0.7)':'rgba(217,119,6,0.75)'} strokeWidth={1.8}/>;
       })}
-      {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={palette['map-pin-pickup']}/>}
+      {pickup && <Marker coordinate={pickup} title={screenText('uiPickup')} pinColor={palette['map-pin-pickup']}/>}
       {stops.map((stop,index)=><Marker key={index} coordinate={stop} title={'Stop '+(index+1)} pinColor={palette['map-pin-stop']}/>)}
-      {dropoff && <Marker coordinate={dropoff} title="Drop-off" pinColor={palette['map-pin-dropoff']}/>}
-      {driver && <Marker key={category} coordinate={driver} title="Driver" anchor={{x:.5,y:.5}}
+      {dropoff && <Marker coordinate={dropoff} title={screenText('uiDropOff')} pinColor={palette['map-pin-dropoff']}/>}
+      {driver && <Marker key={category} coordinate={driver} title={screenText('uiDriver')} anchor={{x:.5,y:.5}}
         flat rotation={heading==null?0:heading-90} tracksViewChanges={false} zIndex={4}>
         <SvgXml xml={vehicleSprites[category]} width={48} height={36} accessible={false}/>
       </Marker>}
     </MapView>
+    {onToggleMapType && <Pressable accessibilityRole="button" accessibilityLabel={mapType==='hybrid'?'Switch to normal map':'Switch to satellite map'} onPress={onToggleMapType}
+      style={({pressed})=>({position:'absolute',right:12,bottom:28,width:46,height:46,borderRadius:14,backgroundColor:mapType==='hybrid'?'#E8F2EC':'#164439',borderWidth:2.5,borderColor:'white',alignItems:'center',justifyContent:'center',shadowColor:'#0B3F36',shadowOffset:{width:0,height:3},shadowOpacity:0.28,shadowRadius:8,elevation:5,opacity:pressed?0.8:1})}>
+      <Text style={{fontSize:9.5,fontFamily:'PlusJakartaSans_700Bold',color:mapType==='hybrid'?'#0F3D3E':'#FEF3C7',textAlign:'center'}}>{mapType==='hybrid'?'Map':'Sat'}</Text>
+    </Pressable>}
     {!loaded&&(timedOut?
       <Pressable accessibilityRole="button" onPress={()=>{setTimedOut(false);retry(n=>n+1);}}
         style={{position:'absolute',inset:0,alignItems:'center',justifyContent:'center',padding:20,backgroundColor:palette['bg-surface-2']}}>
