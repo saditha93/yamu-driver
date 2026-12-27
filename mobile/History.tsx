@@ -2,7 +2,7 @@ import {useLanguage} from './Language';
 import {palette} from './HeritageAssets';
 import {RouteSummary,Tile,Reveal,HeritageBackdrop,Icon,YamuLoader} from './Design';
 import { useEffect, useState } from 'react';
-import { Pressable, Share, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, Share, Text, TextInput, View } from 'react-native';
 import { fare, request, type Trip } from './client';
 import { Button, CashReceipt, styles } from './Ui';
 
@@ -116,7 +116,15 @@ export function HistoryList() {
   </>;
 }
 
-type Finance={balance:{commissionMinor:number;discountMinor:number;paidMinor:number;netMinor:number;settledMinor:number;adjustedMinor:number;balanceMinor:number};entries:{id:string;kind:string;amountMinor:number;reference:string;createdAt:string}[]};
+type Finance={
+  balance:{commissionMinor:number;discountMinor:number;paidMinor:number;netMinor:number;settledMinor:number;adjustedMinor:number;balanceMinor:number;onlinePayableMinor?:number};
+  entries:{id:string;kind:string;amountMinor:number;reference:string;createdAt:string}[];
+  commissionLimitMinor?:number;
+  ridesHidden?:boolean;
+  commissionCard?:{id:string;brand:string;last4:string}|null;
+  lankaQrEnabled?:boolean;
+};
+type LankaQrSettle={reference:string;amountMinor:number;qrPngBase64:string};
 type Daily={day:string;total:number;rides:number};
 type Monthly={days:(Daily&{commission:number;net:number})[];monthTotal:number;monthNet:number;monthRides:number;statementCsv:string};
 const dayLabel=new Intl.DateTimeFormat('en-LK',{weekday:'short',timeZone:'UTC'});
@@ -130,6 +138,31 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
   const [range,setRange]=useState<'7d'|'30d'>('7d');
   const [open, setOpen] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [settleBusy, setSettleBusy] = useState(false);
+  const [settleMsg, setSettleMsg] = useState('');
+  const [settleErr, setSettleErr] = useState('');
+  const [lankaQr, setLankaQr] = useState<LankaQrSettle>();
+
+  async function settleCard() {
+    setSettleBusy(true); setSettleErr(''); setSettleMsg('');
+    try {
+      const updated = await request<Finance>('finance/settle-card', {});
+      setFinance(updated);
+      setLankaQr(undefined);
+      setSettleMsg('Commission settled! Rides are unlocked.');
+    } catch (e) {
+      setSettleErr(e instanceof Error ? e.message : 'Could not settle commission by card.');
+    } finally { setSettleBusy(false); }
+  }
+
+  async function openLankaQrSettle() {
+    setSettleBusy(true); setSettleErr(''); setSettleMsg('');
+    try {
+      setLankaQr(await request<LankaQrSettle>('finance/settle-lankaqr', {}));
+    } catch (e) {
+      setSettleErr(e instanceof Error ? e.message : 'LankaQR commission payment unavailable.');
+    } finally { setSettleBusy(false); }
+  }
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
@@ -213,32 +246,60 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
             <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>SLST (LKR)</Text>
           </View>
         </View>
-        {finance ? <>
+        {finance ? (() => {
+          const limit = finance.commissionLimitMinor ?? 150000;
+          const due = Math.max(0, finance.balance.balanceMinor);
+          const pct = limit > 0 ? Math.min(100, Math.round((due / limit) * 100)) : 0;
+          const locked = !!finance.ridesHidden || (limit > 0 && due >= limit);
+          const nearLimit = !locked && limit > 0 && pct >= 75;
+          return <>
           <View style={{
             padding:14,borderRadius:16,borderWidth:1.5,
-            borderColor:finance.balance.balanceMinor>0?'#F59E0B':'#10B981',
-            backgroundColor:finance.balance.balanceMinor>0?'#FEF3C7':'#E4F3EB',
-            flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,
+            borderColor:locked?'#DC2626':due>0?'#F59E0B':'#10B981',
+            backgroundColor:locked?'#FEE2E2':due>0?'#FEF3C7':'#E4F3EB',
+            gap:10,
           }}>
-            <View style={{flex:1,gap:2}}>
-              <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:finance.balance.balanceMinor>0?'#92400E':'#065F46'}}>
-                {finance.balance.balanceMinor<0?t('platformOwes'):finance.balance.balanceMinor>0?'Outstanding commission':'All clear · No dues'}
-              </Text>
-              <Text style={{fontSize:11,color:finance.balance.balanceMinor>0?'#78350F':'#047857'}}>
-                {finance.balance.balanceMinor>0?'Settle via registered card in Profile':'Eligible for all nearby rides'}
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10}}>
+              <View style={{flex:1,gap:2}}>
+                <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:locked?'#991B1B':due>0?'#92400E':'#065F46'}}>
+                  {locked?'Rides hidden · Commission limit reached':nearLimit?'Approaching commission limit':finance.balance.balanceMinor<0?t('platformOwes'):due>0?'Outstanding commission':'All clear · No dues'}
+                </Text>
+                <Text style={{fontSize:11,color:locked?'#7F1D1D':due>0?'#78350F':'#047857'}}>
+                  {locked?'Pay now to unlock nearby rides immediately':due>0&&limit>0?`Limit ${fare(limit)} (${pct}% used)`:'Eligible for all nearby rides'}
+                </Text>
+              </View>
+              <Text style={[styles.heading,{fontSize:20,color:locked?'#991B1B':due>0?'#92400E':'#065F46'}]}>
+                {fare(Math.abs(finance.balance.balanceMinor))}
               </Text>
             </View>
-            <Text style={[styles.heading,{fontSize:20,color:finance.balance.balanceMinor>0?'#92400E':'#065F46'}]}>
-              {fare(Math.abs(finance.balance.balanceMinor))}
-            </Text>
+            {limit>0&&due>0&&<View style={{height:7,borderRadius:99,backgroundColor:'rgba(0,0,0,0.09)',overflow:'hidden'}}>
+              <View style={{width:`${pct}%`,height:'100%',borderRadius:99,backgroundColor:locked?'#DC2626':nearLimit?'#D97706':'#0F766E'}}/>
+            </View>}
+            {due>0&&<View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
+              <View style={{flex:1,minWidth:130}}>
+                <Button disabled={settleBusy} label={settleBusy?'Processing…':finance.commissionCard?`Pay with ${finance.commissionCard.brand} ••${finance.commissionCard.last4}`:'Pay with Card'} onPress={()=>void settleCard()}/>
+              </View>
+              <View style={{flex:1,minWidth:120}}>
+                <Button secondary disabled={settleBusy} label="Pay via LankaQR" onPress={()=>void openLankaQrSettle()}/>
+              </View>
+            </View>}
+            {!!settleMsg&&<Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#065F46'}}>{settleMsg}</Text>}
+            {!!settleErr&&<Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#991B1B'}}>{settleErr}</Text>}
           </View>
+
+          {lankaQr&&<View style={{padding:14,borderRadius:16,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,alignItems:'center',gap:8}}>
+            <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Scan LankaQR · {fare(lankaQr.amountMinor)}</Text>
+            <Image source={{uri:`data:image/png;base64,${lankaQr.qrPngBase64}`}} style={{width:190,height:190,borderRadius:12,backgroundColor:'#fff'}}/>
+            <Text selectable style={[styles.muted,{fontSize:11}]}>Ref: {lankaQr.reference}</Text>
+            <Button secondary label="Close QR" onPress={()=>setLankaQr(undefined)}/>
+          </View>}
 
           <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:9}}>
             {([
               ['Net earnings',finance.balance.netMinor,'#0F766E'],
               ['Commission',finance.balance.commissionMinor,'#B45309'],
-              ['Platform paid',finance.balance.paidMinor,'#0F3D3E'],
-              [t('platformCredit'),finance.balance.discountMinor,'#0284C7'],
+              ['Online payable',finance.balance.onlinePayableMinor??0,'#0284C7'],
+              [t('platformCredit'),finance.balance.discountMinor,'#0F3D3E'],
               ['Settled',finance.balance.settledMinor,'#065F46'],
               ['Adjustments',finance.balance.adjustedMinor,'#526666'],
             ] as const).map(([label,val,color])=><View key={label} style={{width:'48.5%',backgroundColor:palette['bg-surface-2'],borderRadius:14,paddingHorizontal:12,paddingVertical:10,borderWidth:1,borderColor:palette.border,gap:3}}>
@@ -258,7 +319,7 @@ export function Earnings({standalone=false}:{standalone?:boolean}={}) {
               <Text style={{fontSize:14,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>{fare(e.amountMinor)}</Text>
             </View>) : <Text style={[styles.muted,{fontSize:12}]}>No settlements or adjustments recorded yet.</Text>}
           </View>
-        </> : <Text style={styles.muted}>Commission details unavailable. Reopen earnings to refresh.</Text>}
+        </>; })() : <Text style={styles.muted}>Commission details unavailable. Reopen earnings to refresh.</Text>}
         <Text style={[styles.muted,{fontSize:11}]}>Gross cash fares use Sri Lanka Standard Time (SLST).</Text>
       </View>
       </> : <View style={styles.card}>{failed ? <Text style={styles.muted}>Reopen earnings to retry.</Text> : <YamuLoader compact label="Loading earnings…"/>}</View>)}
