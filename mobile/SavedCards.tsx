@@ -1,9 +1,9 @@
+import {localized as screenText} from './Language';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Icon } from './Design';
-import { palette } from './HeritageAssets';
 import { request } from './client';
-import { Button, styles } from './Ui';
+import { Button, styles, theme } from './Ui';
 
 export type SavedCard = {
   id: string;
@@ -78,11 +78,11 @@ export function SavedCards({
   async function save() {
     setError('');
     if (holderName.trim().length < 2) {
-      setError('Enter the cardholder name.');
+      setError(screenText('uiEnterTheCardholderName'));
       return;
     }
     if (!luhnOk(digits)) {
-      setError('Enter a valid card number.');
+      setError(screenText('uiEnterAValidCardNumber'));
       return;
     }
     const [mmRaw, yyRaw] = expiry.split('/');
@@ -90,11 +90,11 @@ export function SavedCards({
     const expYear = yyRaw && yyRaw.length === 2 ? 2000 + Number(yyRaw) : Number(yyRaw);
     const now = new Date();
     if (!Number.isInteger(expMonth) || expMonth < 1 || expMonth > 12 || !Number.isInteger(expYear) || expYear < now.getFullYear() || (expYear === now.getFullYear() && expMonth < now.getMonth() + 1)) {
-      setError('Enter a valid future expiry date (MM/YY).');
+      setError(screenText('uiEnterAValidFutureExpiryDateMm'));
       return;
     }
     if (!/^\d{3,4}$/.test(cvv)) {
-      setError('Enter the 3 or 4 digit security code.');
+      setError(screenText('uiEnterThe3Or4DigitSecurity'));
       return;
     }
     setBusy(true);
@@ -118,7 +118,7 @@ export function SavedCards({
       setAdding(false);
       onCardAdded?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save card.');
+      setError(e instanceof Error ? e.message : screenText('uiCouldNotSaveCard'));
     } finally {
       setBusy(false);
     }
@@ -130,7 +130,7 @@ export function SavedCards({
     try {
       onChange(await request<SavedCard[]>(`cards/${id}/default`, {}));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update default card.');
+      setError(e instanceof Error ? e.message : screenText('uiCouldNotUpdateDefaultCard'));
     } finally {
       setBusy(false);
     }
@@ -142,7 +142,7 @@ export function SavedCards({
     try {
       onChange(await request<SavedCard[]>(`cards/${id}/remove`, {}));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not remove card.');
+      setError(e instanceof Error ? e.message : screenText('uiCouldNotRemoveCard'));
     } finally {
       setBusy(false);
     }
@@ -151,16 +151,25 @@ export function SavedCards({
   return (
     <View style={{ gap: 10 }}>
       {cards.map(c => (
-        <View key={c.id} style={{ padding: 12, borderRadius: 14, backgroundColor: c.isDefault ? '#E4F3EB' : palette['bg-surface-2'], borderWidth: 1.5, borderColor: c.isDefault ? palette['brand-primary'] : palette.border, gap: 6 }}>
+        <View
+          key={c.id}
+          style={{
+            padding: 13,
+            borderRadius: 14,
+            backgroundColor: c.isDefault ? theme.emeraldRowBg : theme.bg,
+            borderWidth: 1.4,
+            borderColor: c.isDefault ? theme.teal : theme.border,
+            gap: 6,
+          }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-              <Icon name="wallet" size={18} color={palette['brand-primary']} />
-              <Text numberOfLines={1} style={[styles.body, { fontFamily: 'PlusJakartaSans_700Bold', flexShrink: 1 }]}>
+              <Icon name="wallet" size={18} color={theme.teal} />
+              <Text numberOfLines={1} style={[styles.body, { fontFamily: 'PlusJakartaSans_700Bold', flexShrink: 1, color: theme.teal }]}>
                 {c.brand} •••• {c.last4}
               </Text>
               {c.isDefault && (
-                <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99, backgroundColor: '#D1FAE5' }}>
-                  <Text style={{ fontSize: 10, fontFamily: 'PlusJakartaSans_700Bold', color: '#047857' }}>Default</Text>
+                <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, backgroundColor: theme.emeraldSoft }}>
+                  <Text style={{ fontSize: 10, fontFamily: 'PlusJakartaSans_700Bold', color: theme.emerald }}>{screenText('uiDefault')}</Text>
                 </View>
               )}
             </View>
@@ -172,59 +181,59 @@ export function SavedCards({
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {!c.isDefault && (
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => void makeDefault(c.id)}
-                style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: palette['bg-surface'], borderWidth: 1, borderColor: palette.border }}>
-                <Text style={{ fontSize: 12, fontFamily: 'PlusJakartaSans_700Bold', color: palette['brand-primary'] }}>Set default</Text>
+                style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+                <Text style={{ fontSize: 12, fontFamily: 'PlusJakartaSans_700Bold', color: theme.teal }}>{screenText('uiSetDefault')}</Text>
               </Pressable>
             )}
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => void remove(c.id)}
-              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: palette['bg-surface'], borderWidth: 1, borderColor: '#FECACA' }}>
-              <Text style={{ fontSize: 12, fontFamily: 'PlusJakartaSans_700Bold', color: '#B91C1C' }}>Remove</Text>
+              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: theme.dangerSoft, borderWidth: 1, borderColor: theme.dangerBorder }}>
+              <Text style={{ fontSize: 12, fontFamily: 'PlusJakartaSans_700Bold', color: theme.danger }}>{screenText('uiRemove')}</Text>
             </Pressable>
           </View>
         </View>
       ))}
 
       {adding ? (
-        <View style={{ padding: 13, borderRadius: 16, backgroundColor: palette['bg-surface-2'], borderWidth: 1, borderColor: palette.border, gap: 9 }}>
+        <View style={{ padding: 13, borderRadius: 14, backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.border, gap: 9 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={[styles.body, { fontFamily: 'PlusJakartaSans_700Bold', color: palette['brand-primary'] }]}>
+            <Text style={[styles.body, { fontFamily: 'PlusJakartaSans_700Bold', color: theme.teal }]}>
               {mode === 'driver' ? 'Register Commission & Payout Card' : 'Add & Save Card'}
             </Text>
             {digits.length > 0 && (
-              <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, backgroundColor: palette['brand-accent-soft'] }}>
-                <Text style={{ fontSize: 11, fontFamily: 'PlusJakartaSans_700Bold', color: palette['brand-primary'] }}>{brand}</Text>
+              <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, backgroundColor: theme.goldSoft, borderWidth: 1, borderColor: theme.gold }}>
+                <Text style={{ fontSize: 11, fontFamily: 'PlusJakartaSans_700Bold', color: theme.teal }}>{brand}</Text>
               </View>
             )}
           </View>
-          <TextInput accessibilityLabel="Cardholder name" placeholder="Name on card" placeholderTextColor={palette['ink-secondary']} style={styles.input} value={holderName} onChangeText={setHolderName} maxLength={80} editable={!busy} />
-          <TextInput accessibilityLabel="Card number" placeholder="0000 0000 0000 0000" placeholderTextColor={palette['ink-secondary']} style={styles.input} keyboardType="number-pad" value={number} onChangeText={formatCardNumber} maxLength={19} editable={!busy} />
+          <TextInput accessibilityLabel={screenText('uiCardholderName')} placeholder={screenText('uiNameOnCard')} placeholderTextColor={theme.muted} style={styles.input} value={holderName} onChangeText={setHolderName} maxLength={80} editable={!busy} />
+          <TextInput accessibilityLabel={screenText('uiCardNumber')} placeholder="0000 0000 0000 0000" placeholderTextColor={theme.muted} style={styles.input} keyboardType="number-pad" value={number} onChangeText={formatCardNumber} maxLength={19} editable={!busy} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput accessibilityLabel="Expiry date" placeholder="MM/YY" placeholderTextColor={palette['ink-secondary']} style={[styles.input, { flex: 1 }]} keyboardType="number-pad" value={expiry} onChangeText={formatExpiry} maxLength={5} editable={!busy} />
-            <TextInput accessibilityLabel="Security code" placeholder="CVV" placeholderTextColor={palette['ink-secondary']} style={[styles.input, { flex: 1 }]} keyboardType="number-pad" secureTextEntry value={cvv} onChangeText={v => setCvv(v.replace(/\D/g, '').slice(0, 4))} maxLength={4} editable={!busy} />
+            <TextInput accessibilityLabel={screenText('uiExpiryDate')} placeholder="MM/YY" placeholderTextColor={theme.muted} style={[styles.input, { flex: 1 }]} keyboardType="number-pad" value={expiry} onChangeText={formatExpiry} maxLength={5} editable={!busy} />
+            <TextInput accessibilityLabel={screenText('uiSecurityCode')} placeholder="CVV" placeholderTextColor={theme.muted} style={[styles.input, { flex: 1 }]} keyboardType="number-pad" secureTextEntry value={cvv} onChangeText={v => setCvv(v.replace(/\D/g, '').slice(0, 4))} maxLength={4} editable={!busy} />
           </View>
           {mode === 'driver' && (
             <>
-              <Text style={[styles.muted, { fontSize: 12 }]}>Issuing bank (for payouts &amp; commission settlement)</Text>
+              <Text style={[styles.muted, { fontSize: 12 }]}>{screenText('uiIssuingBankForPayoutsCommissionSettlement')}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {SL_BANKS.map(b => (
                   <Pressable key={b} accessibilityRole="button" onPress={() => setBankName(b)}
-                    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99, backgroundColor: bankName === b ? palette['brand-primary'] : palette['bg-surface'], borderWidth: 1, borderColor: palette.border }}>
-                    <Text style={{ fontSize: 11, fontFamily: 'PlusJakartaSans_700Bold', color: bankName === b ? 'white' : palette.ink }}>{b}</Text>
+                    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99, backgroundColor: bankName === b ? theme.teal : theme.surface, borderWidth: 1, borderColor: bankName === b ? theme.teal : theme.border }}>
+                    <Text style={{ fontSize: 11, fontFamily: 'PlusJakartaSans_700Bold', color: bankName === b ? '#FFFFFF' : theme.ink }}>{b}</Text>
                   </Pressable>
                 ))}
               </View>
-              <TextInput accessibilityLabel="Bank name" placeholder="Bank name (optional)" placeholderTextColor={palette['ink-secondary']} style={styles.input} value={bankName} onChangeText={setBankName} maxLength={80} editable={!busy} />
+              <TextInput accessibilityLabel={screenText('uiBankName')} placeholder={screenText('uiBankNameOptional')} placeholderTextColor={theme.muted} style={styles.input} value={bankName} onChangeText={setBankName} maxLength={80} editable={!busy} />
             </>
           )}
-          <Text style={[styles.muted, { fontSize: 11 }]}>Only your card brand &amp; last 4 digits are saved. CVV is never stored.</Text>
+          <Text style={[styles.muted, { fontSize: 11 }]}>{screenText('uiOnlyYourCardBrandLast4Digits')}</Text>
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Button secondary label="Cancel" disabled={busy} onPress={() => { setAdding(false); setError(''); }} /></View>
-            <View style={{ flex: 2 }}><Button icon="check" label={busy ? 'Saving…' : 'Save card'} disabled={busy} onPress={() => void save()} /></View>
+            <View style={{ flex: 1 }}><Button secondary label={screenText('uiCancel')} disabled={busy} onPress={() => { setAdding(false); setError(''); }} /></View>
+            <View style={{ flex: 2 }}><Button icon="check" label={busy ? screenText('uiSaving') : screenText('uiSaveCard')} disabled={busy} onPress={() => void save()} /></View>
           </View>
         </View>
       ) : (
-        <Button secondary icon="wallet" label={cards.length ? 'Add another card' : mode === 'driver' ? 'Register commission / payout card' : 'Add & save card'} disabled={busy} onPress={() => { setAdding(true); setError(''); }} />
+        <Button secondary icon="wallet" label={cards.length ? screenText('uiAddAnotherCard') : mode === 'driver' ? 'Register commission / payout card' : 'Add & save card'} disabled={busy} onPress={() => { setAdding(true); setError(''); }} />
       )}
     </View>
   );

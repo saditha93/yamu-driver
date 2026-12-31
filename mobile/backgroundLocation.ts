@@ -1,3 +1,6 @@
+import {asPoint,type FreshPoint} from './freshFix';
+import {freshPosition} from './position';
+import {localized} from './Language';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as SecureStore from 'expo-secure-store';
@@ -33,21 +36,21 @@ export function stopTracking() {
   });
 }
 export async function startTracking() {
-  return serialize(async()=>{
+  const tracking=await serialize(async()=>{
     const foreground=await Location.requestForegroundPermissionsAsync();
-    if(!foreground.granted)throw Error('Allow precise location to go online.');
+    if(!foreground.granted)throw Error(localized('gpsPrecise'));
     const background=await Location.requestBackgroundPermissionsAsync();
-    if(!background.granted)throw Error('Choose Allow all the time in Android location settings.');
+    if(!background.granted)throw Error(localized('gpsAlways'));
     const account=(await auth?.auth.getSession())?.data.session?.user.id;
-    if(!account)throw Error('Sign in again.');
+    if(!account)throw Error(localized('gpsLogin'));
     const {lease}=await request<{lease:string}>('drivers/me/tracking',{action:'start'});
     try {
       await SecureStore.setItemAsync(key,JSON.stringify({account,lease}));
       await Location.startLocationUpdatesAsync(task,{
         accuracy:Location.Accuracy.High,timeInterval:5000,distanceInterval:0,
         deferredUpdatesInterval:0, deferredUpdatesDistance:0,
-        foregroundService:{notificationTitle:'Yamu Driver is online',
-          notificationBody:'Location sharing is active. Open Driver to go offline.',
+        foregroundService:{notificationTitle:localized('gpsTitle'),
+          notificationBody:localized('gpsBody'),
           notificationColor:'#104b41',killServiceOnDestroy:true},
       });
     } catch(error) {
@@ -55,30 +58,44 @@ export async function startTracking() {
       await request('drivers/me/tracking',{action:'stop',lease}).catch(()=>{});
       throw error;
     }
+    return {account,lease};
   });
+  // Don't hold the tracking queue while waiting for a satellite fix.
+  void refreshPosition(tracking).catch(()=>{});
 }
-TaskManager.defineTask<{locations:Location.LocationObject[]}>(task,async({data,error})=>{
-  if(error || !data?.locations?.length)return;
-  const fix=data.locations.reduce((a,b)=>a.timestamp>b.timestamp?a:b);
-  if(fix.coords.accuracy==null || fix.coords.accuracy>100 || Date.now()-fix.timestamp>25000)return;
-  await serialize(async()=>{
+
+async function publish(point:FreshPoint,expected?:Tracking){
+  return serialize(async()=>{
     const state=await saved();
-    if(!state)return;
+    if(!state || (expected && (state.account!==expected.account||state.lease!==expected.lease)))return;
     const account=(await auth?.auth.getSession())?.data.session?.user.id;
-    if(account!==state.account) {
+    if(account!==state.account){
       await SecureStore.deleteItemAsync(key);
       if(await Location.hasStartedLocationUpdatesAsync(task))await Location.stopLocationUpdatesAsync(task);
       return;
     }
-    try {
-      await request('drivers/me/tracking',{action:'fix',lease:state.lease,point:{
-        latitude:fix.coords.latitude,longitude:fix.coords.longitude,capturedAt:Math.round(fix.timestamp)
-      }});
-    } catch {
-      // The server expires the last fix even if connectivity is lost.
-    }
+    if(Date.now()-point.capturedAt>25000)return;
+    await request('drivers/me/tracking',{action:'fix',lease:state.lease,point});
   });
+}
+
+export async function refreshPosition(expected?:Tracking){
+  const state=expected??await saved();
+  if(!state)return;
+  const point=await freshPosition(6000);
+  if(point)await publish(point,state);
+}
+
+TaskManager.defineTask<{locations:Location.LocationObject[]}>(task,async({data,error})=>{
+  if(error||!data?.locations?.length)return;
+  const now=Date.now();
+  let latest:FreshPoint|undefined;
+  for(const reading of data.locations){
+    const point=asPoint(reading,now);
+    if(point&&(!latest||point.capturedAt>latest.capturedAt))latest=point;
+  }
+  if(latest)await publish(latest).catch(()=>{});
 });
 export async function serverTracking() {
-  return request<{online:boolean;sharing:boolean;active:boolean}>('drivers/me/tracking');
+  return request<{online:boolean;sharing:boolean;active:boolean;offerResumeAt?:string|null;releaseCase?:import("./ReleaseReview").ReleaseCase|null}>('drivers/me/tracking');
 }

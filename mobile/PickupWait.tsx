@@ -1,3 +1,4 @@
+import {localized as screenText} from './Language';
 import {useLanguage} from './Language';
 import {useEffect,useState} from 'react';
 import {Text,View} from 'react-native';
@@ -35,7 +36,7 @@ export function PickupWait({trip,disabled,onNoShow}:{trip:Trip;disabled:boolean;
      {inGrace?`Free grace ${Math.floor(graceLeft/60)}:${String(graceLeft%60).padStart(2,'0')} left`:`Live wait fee · ${fare(liveFeeMinor)}`}
     </Text>
    </View>
-   <Text style={[styles.muted,{fontSize:11}]}>+{fare(policy.wait_minor)}/min</Text>
+   <Text style={[styles.muted,{fontSize:11}]}>+{fare(policy.wait_minor)}{screenText('copyPerMin')}</Text>
   </View>
   <View accessible accessibilityLabel={t('waiting')} style={{height:6,borderRadius:8,backgroundColor:'rgba(15,61,62,0.12)',overflow:'hidden'}}><View style={{height:6,backgroundColor:inGrace?'#10B981':'#E11D48',width:`${Math.min(100,seconds/Math.max(1,policy.no_show_minutes*60)*100)}%`}}/></View>
   <Button secondary icon="receipt" label={t(details?'hideWaitPolicy':'showWaitPolicy')} onPress={()=>setDetails(v=>!v)}/>

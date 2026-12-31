@@ -1,3 +1,4 @@
+import {localized as screenText} from './Language';
 import {useCallback,useState,useEffect,type ReactNode} from 'react';
 import {View,Text,useWindowDimensions} from 'react-native';
 import * as Location from 'expo-location';
@@ -37,7 +38,7 @@ export function DriverMap({trip,compact=false,overlay}:{trip?:Trip;compact?:bool
     {overlay}
     {!details&&topSurge&&<View pointerEvents="none" style={{position:'absolute',bottom:26,right:12}}>
       <View style={{backgroundColor:topSurge.surgePercent>=150?'rgba(185,28,28,0.92)':'rgba(180,83,9,0.92)',paddingHorizontal:11,paddingVertical:6,borderRadius:99}}>
-        <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12}}>Surge {(topSurge.surgePercent/100).toFixed(2)}x · {topSurge.pickup}</Text>
+        <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12}}>{screenText('copySurgeRate')} {(topSurge.surgePercent/100).toFixed(2)}x · {topSurge.pickup}</Text>
       </View>
     </View>}
     {!driver&&!details&&<View pointerEvents="none" style={{position:'absolute',bottom:26,left:12,right:12,alignItems:'flex-start'}}>

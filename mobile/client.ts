@@ -61,7 +61,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
       const translated=/PIN/i.test(message)?localized('invalidPin'):response.status===400?localized('badInput'):
         response.status===404?localized('notFound'):response.status===409?localized('refreshTrip'):
         response.status>=500?localized('connection'):localized('failed');
-      throw new Error(isEnglish()&&message?message:translated);
+      throw Object.assign(new Error(isEnglish()&&message?message:translated),{status:response.status});
     }
     return result;
   } catch(error) {
@@ -75,6 +75,8 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
 
 type Pin = { latitude: number; longitude: number };
 export type Trip = {
+  canRatePassenger?:boolean; passengerStars?:number|null;
+  dispatchRound?:number;
   originalFareMinor?:number;discountMinor?:number;promotionCode?:string;
   guestName?: string;
   arrivedAt?:string;
@@ -86,7 +88,7 @@ export type Trip = {
   completedStops?: number;
   driverLocation?: Pin & {capturedAt:string};
   pickupAt?: string;
-  mapDetails?: {encodedPolyline?:string; meters?:number; durationSeconds?:number; pickup: Pin; dropoff: Pin; stops?:Pin[] };
+  mapDetails?: {ridePackage?:{hours:number;includedKm:number};encodedPolyline?:string; meters?:number; durationSeconds?:number; pickup: Pin; dropoff: Pin; stops?:Pin[] };
   id: string; pickup: string; dropoff: string; fareMinor: number; tipMinor?: number; paymentMethod?: 'cash' | 'lankaqr' | 'card' | 'wallet'; paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded'; version: number; pickupPin?: string; cashRecordedAt: string | null;
   status: 'requested' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled';
 };

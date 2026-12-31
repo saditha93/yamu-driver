@@ -136,9 +136,9 @@ export function GoogleMap({center,pickup,dropoff,driver,surgeZones=[],categoryCo
         <SvgXml xml={vehicleSprites[category]} width={48} height={36} accessible={false}/>
       </Marker>}
     </MapView>
-    {onToggleMapType && <Pressable accessibilityRole="button" accessibilityLabel={mapType==='hybrid'?'Switch to normal map':'Switch to satellite map'} onPress={onToggleMapType}
+    {onToggleMapType && <Pressable accessibilityRole="button" accessibilityLabel={t(mapType==='hybrid'?'useStreetMap':'useAerialMap')} onPress={onToggleMapType}
       style={({pressed})=>({position:'absolute',right:12,bottom:28,width:46,height:46,borderRadius:14,backgroundColor:mapType==='hybrid'?'#E8F2EC':'#164439',borderWidth:2.5,borderColor:'white',alignItems:'center',justifyContent:'center',shadowColor:'#0B3F36',shadowOffset:{width:0,height:3},shadowOpacity:0.28,shadowRadius:8,elevation:5,opacity:pressed?0.8:1})}>
-      <Text style={{fontSize:9.5,fontFamily:'PlusJakartaSans_700Bold',color:mapType==='hybrid'?'#0F3D3E':'#FEF3C7',textAlign:'center'}}>{mapType==='hybrid'?'Map':'Sat'}</Text>
+      <Text style={{fontSize:9.5,fontFamily:'PlusJakartaSans_700Bold',color:mapType==='hybrid'?'#0F3D3E':'#FEF3C7',textAlign:'center'}}>{t(mapType==='hybrid'?'streetMap':'aerialMap')}</Text>
     </Pressable>}
     {!loaded&&(timedOut?
       <Pressable accessibilityRole="button" onPress={()=>{setTimedOut(false);retry(n=>n+1);}}
